@@ -40,7 +40,11 @@ function page() {
     click(dataset) { page.onclick({ target: { closest: () => ({ dataset }) } }); },
     save(fields) { elements.modalForm = fields; submit(); },
     priority() {
-      return [...view.innerHTML.matchAll(/data-case-jump="\d+">([^<]+)<\/button>/g)].map(match => match[1]);
+      const list = view.innerHTML.match(/<ol role="list">([\s\S]*?)<\/ol>/)[1];
+      assert.doesNotMatch(list, /<button|<a |tabindex|data-case-jump/);
+      const names = [...list.matchAll(/<span>([^<]+)<\/span><\/li>/g)].map(match => match[1]);
+      assert.equal((list.match(/class="case-arrow"/g) || []).length, Math.max(0, names.length - 1));
+      return names;
     },
   };
 }
@@ -49,6 +53,20 @@ test('預設九案依反序列出案名，瀏覽時不寫入文件', () => {
   const p = page();
   assert.deepEqual(p.priority(), ['洞穴金庫', '下水道搶劫', '珠寶店', '超市', '機場搶劫', '銀行分行', '便利店', '走私車', 'ATM']);
   assert.equal(p.shared.data.documents.length, 1);
+});
+
+test('條件緊接案名，接應車備註只出現在歹徒車數下方', () => {
+  const { view } = page();
+  assert.match(view.innerHTML, /ATM<\/strong><span class="case-condition">（快閃）<\/span>/);
+  assert.doesNotMatch(view.innerHTML, /（）|點選案名|data-case-jump/);
+  const parties = view.innerHTML.split('<div class="case-party">').slice(1);
+  assert.equal(parties.length, 18);
+  const notes = parties.filter(body => body.includes('<small>'));
+  assert.equal(notes.length, 4);
+  for (const body of notes) {
+    assert.match(body, /<h4>歹徒<\/h4>/);
+    assert.match(body.replaceAll('<wbr>', ''), /class="case-cars">.*台<\/span><\/div><small>第[二三]台必須為接應車<\/small>/);
+  }
 });
 
 test('新增、調序、編輯及清空可經文件驗證與 JSON 備份往返', () => {

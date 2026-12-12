@@ -1,4 +1,4 @@
-/* TCPD-V7.40 */
+/* TCPD-V7.41 */
 'use strict';
 
 // 案件只存一份，依規模由小到大排列。優先級永遠使用同一份清單的反序。
@@ -35,6 +35,8 @@ const createRobbery = app => {
     police: '警察人數', patrol: '警察車輛上限', limit: '火力上限', city: '城市火力上限',
     central: '中部火力上限', note: '車輛備註',
   };
+  // 已存的文件沿用原始表頭，介面可獨立調整用詞。
+  const labels = { ...columns, people: '歹徒人數', cars: '歹徒車輛上限', note: '歹徒車輛備註' };
   const keys = Object.keys(columns);
   const heading = [...Object.values(columns), '補充細節'].join('\t');
   const generalHeading = '\n\n共通規則\n';
@@ -81,8 +83,8 @@ const createRobbery = app => {
     const position = order.concat(null).map((next, i) =>
       `<option value="${i}" ${i === index ? 'selected' : ''}>${i + 1} · ${next ? esc(next.name) + '之前' : '排在最後'}</option>`
     ).join('');
-    const input = (k, attrs = '') => `<label class="field">${columns[k]}<input name="${k}" value="${esc(draft[k])}" ${attrs}></label>`;
-    const count = 'type="number" min="0" step="1" placeholder="名"';
+    const input = (k, attrs = '') => `<label class="field">${labels[k]}<input name="${k}" value="${esc(draft[k])}" ${attrs}></label>`;
+    const count = 'type="number" min="0" step="1" placeholder="人"';
     const vehicles = 'placeholder="台，可輸入 1+1"';
     openModal('TCPD / ROBBERY RULES', item ? '編輯案件' : '新增案件', `
       <div class="case-form">
@@ -104,7 +106,7 @@ const createRobbery = app => {
         if (order.some(c => c.name.toLowerCase() === row.name.toLowerCase())) return fieldError('案件名稱已存在。');
         for (const key of ['cars', 'patrol']) {
           row[key] = row[key].replace(/\s/g, '').replaceAll('＋', '+').replace(/台$/, '');
-          if (row[key] && !/^\d+(\+\d+)*$/.test(row[key])) return fieldError(columns[key] + '請輸入整數或以 + 分隔，例如 1+1。');
+          if (row[key] && !/^\d+(\+\d+)*$/.test(row[key])) return fieldError(labels[key] + '請輸入整數或以 + 分隔，例如 1+1。');
         }
         row.extra = lines(fields.get('extra').replaceAll('\t', ' ')).join('\t');
         const cases = order.slice();
@@ -125,23 +127,38 @@ const createRobbery = app => {
     ? `<strong>${esc(value)}</strong><span>${unit}</span>`
     : '<span class="case-dash">—</span>';
 
-  function row(c, i, manage) {
+  function party(title, people, cars, note = '') {
+    return `<div class="case-party">
+      <h4>${title}</h4>
+      <div class="case-count">${quantity(people, '人')}</div>
+      <div class="case-cars"><div class="case-count">${quantity(cars, '台')}</div>${
+        note ? `<small>${esc(note).replace('必須', '必須<wbr>')}</small>` : ''
+      }</div>
+    </div>`;
+  }
+
+  function caseDetails(c, i, manage) {
     const limits = [['', c.limit], ['城市', c.city], ['中部', c.central]]
       .filter(([, value]) => value)
-      .map(([area, value]) => `<div>${area ? `<span>${area}</span>` : ''}${esc(value)}</div>`).join('');
-    return `<tr id="case-${i}" tabindex="-1">
-      <th scope="row"><strong>${esc(c.name)}</strong>${c.condition ? `<span class="case-condition">${esc(c.condition)}</span>` : ''}
-        ${c.note ? `<small>${esc(c.note)}</small>` : ''}
-        ${c.extra ? `<small>${esc(c.extra.replaceAll('\t', '\n'))}</small>` : ''}</th>
-      <td class="case-count" data-label="匪徒人數">${quantity(c.people, '名')}</td>
-      <td class="case-count" data-label="車輛上限">${quantity(c.cars, '台')}</td>
-      <td class="case-count police" data-label="警察人數">${quantity(c.police, '名')}</td>
-      <td class="case-count police" data-label="車輛上限">${quantity(c.patrol, '台')}</td>
-      <td class="case-limits">${limits || '<span class="case-dash">—</span>'}</td>
-      ${manage ? `<td class="case-actions"><button class="small" data-case-edit="${i}">編輯</button>
-        <button class="small danger" data-case-delete="${i}">刪除</button></td>` : ''}
-    </tr>`;
+      .map(([area, value]) => `<span>${area ? `<span>${area}</span>` : ''}${esc(value)}</span>`).join('');
+    return `<article class="case-entry" id="case-${i}">
+      <div class="case-heading">
+        <h3><strong>${esc(c.name)}</strong>${c.condition ? `<span class="case-condition">（${esc(c.condition)}）</span>` : ''}</h3>
+        <div class="case-limit-line">火力上限<div class="case-limits">${limits || '<span class="case-dash">—</span>'}</div></div>
+        ${manage ? `<div class="case-actions"><button class="small" data-case-edit="${i}">編輯</button>
+          <button class="small danger" data-case-delete="${i}">刪除</button></div>` : ''}
+      </div>
+      <div class="case-parties">
+        ${party('歹徒', c.people, c.cars, c.note)}
+        ${party('警察', c.police, c.patrol)}
+      </div>
+      ${c.extra ? `<p class="case-extra">${esc(c.extra.replaceAll('\t', '\n'))}</p>` : ''}
+    </article>`;
   }
+
+  const downArrow = `<svg class="case-arrow" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"
+    fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 2v13m-5-5 5 5 5-5"/></svg>`;
 
   function render() {
     const view = $('view'), manage = editable();
@@ -155,25 +172,17 @@ const createRobbery = app => {
       return;
     }
     const { cases, general } = book;
-    const priority = cases.map((c, i) =>
-      `<li><button type="button" data-case-jump="${i}">${esc(c.name)}</button></li>`
-    ).reverse().join('');
+    const priority = cases.slice().reverse().map((c, i) =>
+      `<li>${i ? downArrow : ''}<span>${esc(c.name)}</span></li>`
+    ).join('');
     view.innerHTML = `<div class="case-page"><div class="case-layout">
       <section class="panel case-details" aria-labelledby="casesHeading">
         <div class="panel-head"><h2 id="casesHeading">案件細則</h2><span class="case-order">由小到大</span></div>
-        ${cases.length ? `<table class="case-table" aria-labelledby="casesHeading">
-          <thead><tr><th rowspan="2" scope="col">案件名稱</th>
-            <th colspan="2" scope="colgroup">匪徒</th><th colspan="2" scope="colgroup" class="police">警察</th>
-            <th rowspan="2" scope="col">火力上限</th>${manage ? '<th rowspan="2" scope="col">操作</th>' : ''}
-          </tr><tr><th scope="col">人數</th><th scope="col">車輛上限</th>
-            <th class="police" scope="col">人數</th><th class="police" scope="col">車輛上限</th></tr></thead>
-          <tbody>${cases.map((c, i) => row(c, i, manage)).join('')}</tbody>
-        </table>` : '<p class="record-empty">尚無案件。</p>'}
+        ${cases.map((c, i) => caseDetails(c, i, manage)).join('') || '<p class="record-empty">尚無案件。</p>'}
       </section>
       <aside class="case-side">
         <section class="panel case-priority" aria-labelledby="priorityHeading">
-          <div class="panel-head"><div><h2 id="priorityHeading">案件響應優先級</h2>
-            ${cases.length ? '<p class="case-hint">點選案名查看細則</p>' : ''}</div></div>
+          <div class="panel-head"><h2 id="priorityHeading">案件響應優先級</h2></div>
           <ol role="list">${priority}</ol>
         </section>
         <section class="panel case-general"><div class="panel-head"><h2>共通規則</h2>
@@ -182,18 +191,12 @@ const createRobbery = app => {
         </section>
       </aside>
     </div></div>`;
+    if (!manage) return;
     const page = view.querySelector('.case-page');
     page.onclick = e => {
       const button = e.target.closest('button');
-      if (!button || !page.isConnected) return;
-      const { caseJump, caseEdit, caseDelete } = button.dataset;
-      if (caseJump !== undefined) {
-        const target = $('case-' + caseJump);
-        target.focus({ preventScroll: true });
-        target.scrollIntoView({ block: 'center' });
-        return;
-      }
-      if (!editable()) return;
+      if (!button || !page.isConnected || !editable()) return;
+      const { caseEdit, caseDelete } = button.dataset;
       if (button.id === 'editGeneralRules') return editGeneral(book);
       if (caseEdit !== undefined) return editCase(book, Number(caseEdit));
       if (caseDelete !== undefined) {

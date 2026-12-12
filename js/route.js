@@ -1,4 +1,4 @@
-/* TCPD-V7.40 */
+/* TCPD-V7.41 */
 'use strict';
 
 if (new URL(location.href).searchParams.has('tcpd_fine')) {
