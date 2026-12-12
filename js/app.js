@@ -1,4 +1,4 @@
-/* TCPD-V7.36 */
+/* TCPD-V7.37 */
 'use strict';
 
 // 建立功能模組、註冊事件並啟動網站
@@ -35,6 +35,7 @@
     app.documents = createDocuments(app);
     app.announcements = createAnnouncements(app);
     app.notices = createNotices(app);
+    app.ticker = createTicker(app);
     app.promotions = createPromotions(app);
     app.supabase = createSupabase(app);
     app.archives = createArchives(app);

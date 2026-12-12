@@ -1,7 +1,7 @@
-/* TCPD-V7.36 */
+/* TCPD-V7.37 */
 'use strict';
 
-// 自動人事公告與近期異動
+// 人事異動公告與近期異動
 const createNotices = app => {
   const { shared } = app;
   const { ranks } = app.seeds;
@@ -122,7 +122,7 @@ const createNotices = app => {
         ? '<p class="sub">讀取公告中…</p>'
         : visible.length
           ? visible.map(noticeRow).join('')
-          : '<p class="sub">目前沒有自動人事公告。</p>';
+          : '<p class="sub">目前沒有人事異動公告。</p>';
   }
 
   async function refreshV79Notices() {

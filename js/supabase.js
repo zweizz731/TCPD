@@ -1,4 +1,4 @@
-/* TCPD-V7.36 */
+/* TCPD-V7.37 */
 'use strict';
 
 // 帳戶登入、雲端同步及即時連線
@@ -73,6 +73,7 @@ const createSupabase = app => {
     $('offlineFile').value = '';
     $('permissionDialog')?.remove();
     $('systemSettingsDialog')?.remove();
+    $('tickerDialog')?.close();
     shared.selectedHistory = null;
     shared.selectedChanges = [];
     shared.backupCursor = shared.historyCursor = null;

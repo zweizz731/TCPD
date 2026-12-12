@@ -13,7 +13,7 @@
 | 名冊、搜尋、個人檔案、日期與異動 | `js/roster.js`、`js/profile.js`、`js/personnel.js` |
 | 部門和警服 | `js/departments.js`、`js/uniforms.js` |
 | 裝備清單、領用表、車輛及共用編輯視窗 | `js/equipment.js`、`js/issuance.js`、`js/vehicles.js`、`js/catalog.js` |
-| 手動公告、自動人事公告、Discord 晉升公告 | `js/announcements.js`、`js/notices.js`、`js/promotions.js` |
+| 手動公告、名冊跑馬燈、人事異動公告、Discord 晉升公告 | `js/announcements.js`、`js/ticker.js`、`js/notices.js`、`js/promotions.js` |
 | 警用文件及獨立罰金計算器 | `js/documents.js`、`js/fines.js` |
 | 權限與系統參數 | `js/permissions.js`、`js/settings.js` |
 | Supabase 公開連線設定、登入、同步 | `js/config.js`、`js/supabase.js` |

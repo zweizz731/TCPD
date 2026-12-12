@@ -1,4 +1,4 @@
-/* TCPD-V7.36 */
+/* TCPD-V7.37 */
 'use strict';
 
 // 系統參數與更新週期
@@ -57,6 +57,7 @@ const createSettings = app => {
     }
     shared.systemConfig = next;
     systemRevision = payload.revision;
+    app.ticker.sync(payload);
     for (const k of Object.keys(next).filter(k => k.endsWith('_color')))
       document.documentElement.style.setProperty('--v78-' + k.replaceAll('_', '-'), next[k]);
     return old !== JSON.stringify(next);
@@ -142,7 +143,7 @@ const createSettings = app => {
         )
         .join(
           ''
-        )}</div><h3>自動人事公告設定</h3><div class="v78-config-grid"><label>回復原職位的撤回時限（小時）<input name="announcement_undo_hours" type="number" min="1" max="365" step="1" required></label><label>公告顯示時間（小時）<input name="announcement_display_hours" type="number" min="1" max="365" step="1" required></label></div><p class="sub">從每則公告發布時間起算，時限內調回原職位才撤回；逾時則另發異動公告。公告顯示期限適用所有尚未撤回的公告，延長期限可能讓先前到期公告重新顯示。</p>${priv ? `<h3>雲端備份與 LOG</h3><div class="v78-config-grid"><label>增量備份（分鐘）${select('incremental_minutes', [5, 10, 15, 20, 30, 60])}</label><label>完整備份（小時）${select('full_hours', [1, 2, 3, 4, 6, 8, 12, 24])}</label><label>備份保留（天）<input name="backup_days" type="number" min="1" max="365" required></label><label>LOG 保留（天）<input name="history_days" type="number" min="1" max="365" required></label></div><p class="notice">縮短保留期限會在下次排程永久清理到期資料，無法復原。仍然僅有變更才備份，95% 容量保護不變。完整備份依台灣時間 00:00 起每隔指定小時檢查。</p>` : ''}<div class="v7-buttons"><button type="button" id="v78Defaults">填入預設值</button><button type="submit" class="primary">儲存雲端設定</button></div><p role="status" id="v78Result"></p></form>`;
+        )}</div><h3>人事異動公告設定</h3><div class="v78-config-grid"><label>回復原職位的撤回時限（小時）<input name="announcement_undo_hours" type="number" min="1" max="365" step="1" required></label><label>公告顯示時間（小時）<input name="announcement_display_hours" type="number" min="1" max="365" step="1" required></label></div><p class="sub">從每則公告發布時間起算，時限內調回原職位才撤回；逾時則另發異動公告。公告顯示期限適用所有尚未撤回的公告，延長期限可能讓先前到期公告重新顯示。</p>${priv ? `<h3>雲端備份與 LOG</h3><div class="v78-config-grid"><label>增量備份（分鐘）${select('incremental_minutes', [5, 10, 15, 20, 30, 60])}</label><label>完整備份（小時）${select('full_hours', [1, 2, 3, 4, 6, 8, 12, 24])}</label><label>備份保留（天）<input name="backup_days" type="number" min="1" max="365" required></label><label>LOG 保留（天）<input name="history_days" type="number" min="1" max="365" required></label></div><p class="notice">縮短保留期限會在下次排程永久清理到期資料，無法復原。仍然僅有變更才備份，95% 容量保護不變。完整備份依台灣時間 00:00 起每隔指定小時檢查。</p>` : ''}<div class="v7-buttons"><button type="button" id="v78Defaults">填入預設值</button><button type="submit" class="primary">儲存雲端設定</button></div><p role="status" id="v78Result"></p></form>`;
       const f = $('v78SettingsForm'),
         fill = c => keys.forEach(k => (f.elements[k].value = c[k]));
       fill(initial);
