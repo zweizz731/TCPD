@@ -1,4 +1,4 @@
-/* TCPD-V7.32 */
+/* TCPD-V7.33 */
 'use strict';
 
 // 自動人事公告與近期異動
@@ -70,6 +70,7 @@ const createNotices = app => {
       const known = from != null && (type === 'promotion' ? from > o.rank : from < o.rank);
       visible.push({
         kind: type,
+        effective_date: date,
         officer_name: o.name,
         officer_number: o.number,
         from_position: known ? from : null,
@@ -86,11 +87,28 @@ const createNotices = app => {
   let v79NoticeLoaded = false;
   let midnightTimer;
 
+  function noticeDate(a) {
+    // 雲端公告用台灣發布日，名冊補列的異動只有生效日。
+    const created = Date.parse(a.created_at);
+    const date = Number.isFinite(created) ? app.personnel.todayDate(created) : a.effective_date;
+    if (!app.personnel.validDate(date)) return '<span class="notice-date">—</span>';
+    return `<time class="notice-date" datetime="${date}">${date.replaceAll('-', '/')}</time>`;
+  }
+
+  function noticeRow(a) {
+    const rankLabel = x => (String(x).startsWith('former:') ? '離職' : ranks[Number(x)]?.[0] || '未知職位');
+    const officer = `<span>${esc(a.officer_name || '—')} ${esc(a.officer_number || '—')}</span>`;
+    const kindClass = `v79-${esc(a.kind)}`;
+    const detail = ['department_join', 'department_exit'].includes(a.kind)
+      ? `${officer} <strong class="${kindClass}">${a.kind === 'department_exit' ? '退出' : '加入'} ${esc(a.to_position || '—')}</strong>`
+      : `<strong class="${kindClass} v713-notice-kind">${esc({ promotion: '升職', demotion: '降職', resignation: '離職', reinstatement: '復職' }[a.kind] || '異動')}</strong>${officer} <span>${a.from_position == null ? '' : esc(rankLabel(a.from_position)) + ' '}<strong class="${kindClass}">${a.from_position == null ? '至' : '⮕'} ${esc(rankLabel(a.to_position))}</strong></span>`;
+    return `<article class="v78-career-item v712-notice-line">${noticeDate(a)}<div class="notice-detail">${detail}</div></article>`;
+  }
+
   function renderV79Notices() {
     clearTimeout(midnightTimer);
     const el = $('v79AutoNotices');
     if (!el) return;
-    const rankLabel = x => (String(x).startsWith('former:') ? '離職' : ranks[Number(x)]?.[0] || '未知職位');
     const now = Date.now();
     const visible = mergedPersonnelNotices(now);
     // 名冊日期精確到日，跨台灣午夜時立即重算，不等下一次雲端輪詢。
@@ -103,13 +121,7 @@ const createNotices = app => {
       : !v79NoticeLoaded
         ? '<p class="sub">讀取公告中…</p>'
         : visible.length
-          ? visible
-              .map(a =>
-                ['department_join', 'department_exit'].includes(a.kind)
-                  ? `<article class="v78-career-item v712-notice-line"><span>${esc(a.officer_name || '—')} ${esc(a.officer_number || '—')}</span> <strong class="v79-${esc(a.kind)}">${a.kind === 'department_exit' ? '退出' : '加入'} ${esc(a.to_position || '—')}</strong></article>`
-                  : `<article class="v78-career-item v712-notice-line"><strong class="v79-${esc(a.kind)} v713-notice-kind">${esc({ promotion: '升職', demotion: '降職', resignation: '離職', reinstatement: '復職' }[a.kind] || '異動')}</strong><span>${esc(a.officer_name || '—')} ${esc(a.officer_number || '—')}</span> <span>${a.from_position == null ? '' : esc(rankLabel(a.from_position)) + ' '}<strong class="v79-${esc(a.kind)}">${a.from_position == null ? '至' : '⮕'} ${esc(rankLabel(a.to_position))}</strong></span></article>`
-              )
-              .join('')
+          ? visible.map(noticeRow).join('')
           : '<p class="sub">目前沒有自動人事公告。</p>';
   }
 

@@ -45,6 +45,30 @@ function notice(kind) {
   };
 }
 
+test('各類公告最左側顯示台灣發布日期，月日補零', async () => {
+  const officer = {
+    id: 'a', number: '101', rank: 6, promotionDate: '2026-12-10', demotionDate: '2026-12-11',
+  };
+  const kinds = ['promotion', 'demotion', 'resignation', 'reinstatement', 'department_join', 'department_exit'];
+  const feed = kinds.map(kind => ({ ...notice(kind), created_at: '2026-12-10T16:00:00Z', effective_date: '2026-12-10' }));
+  const ui = board([officer], feed);
+  await ui.refresh();
+  const rows = ui.show().match(/<article[^>]*>\s*<time[^>]*datetime="2026-12-11"[^>]*>2026\/12\/11<\/time>/g);
+  assert.equal(rows?.length, kinds.length);
+  feed[0].created_at = '2026-01-01T16:00:00Z';
+  assert.match(ui.show(), />2026\/01\/02<\/time>/);
+});
+
+test('缺少發布時間時採用生效日，無日期不顯示錯誤時間', async () => {
+  const feed = [{ ...notice('department_join'), created_at: null }];
+  const ui = board([], feed);
+  await ui.refresh();
+  assert.match(ui.show(), />2026\/12\/11<\/time>/);
+  feed[0].effective_date = '';
+  assert.doesNotMatch(ui.show(), /<time|1970|NaN|Invalid Date/);
+  assert.match(ui.show(), /公告|測試甲/);
+});
+
 for (const kind of ['promotion', 'demotion']) {
   test(`${kind} 依名冊日期起算，滿 48 小時移除，保留同人的部門公告`, async () => {
     const officer = { id: 'a', name: '測試甲', number: '101', rank: 6, [kind + 'Date']: '2026-12-10' };
@@ -82,6 +106,10 @@ test('只有名冊補列的異動也會在滿 48 小時時下架', async () => {
   const ui = board([officer], []);
   await ui.refresh();
   assert.match(ui.show(end - 1), /v79-promotion/);
+  assert.match(ui.show(), />2026\/12\/10<\/time>/);
+  officer.promotionDate = '2026-12-11';
+  assert.match(ui.show(), />2026\/12\/11<\/time>/);
+  officer.promotionDate = '2026-12-10';
   assert.doesNotMatch(ui.show(end), /<article/);
 });
 
