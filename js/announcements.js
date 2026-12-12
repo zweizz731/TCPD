@@ -1,4 +1,4 @@
-/* TCPD-V7.33 */
+/* TCPD-V7.34 */
 'use strict';
 
 // 手動公告、未讀狀態與歷史公告
@@ -78,12 +78,39 @@ const createAnnouncements = app => {
           seen.has(a.id)
         )
           return false;
-        // 公開讀取介面已依對象篩選，回傳內容通常不附對象欄位。
+        // 對象由伺服器篩選，公開畫面再排除未發給 Visiter 的公告。
         if (visitor && a.to_visitors === false) return false;
         seen.add(a.id);
         return true;
       })
       .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  }
+
+  // 只使用發布時的勾選結果，同一則公告可有兩個對象。
+  function annTargets(a) {
+    const roles = [];
+    if (a.to_visitors === true) roles.push('viewer');
+    if (a.to_standard === true) roles.push('standard');
+    return roles;
+  }
+
+  function annMeta(a, heading) {
+    const meta = document.createElement('div');
+    meta.className = 'ann-meta';
+    meta.append(heading);
+    const roles = annTargets(a);
+    if (!roles.length) return meta;
+    const audience = document.createElement('span');
+    audience.className = 'ann-targets';
+    audience.textContent = '發送對象';
+    for (const role of roles) {
+      const badge = document.createElement('span');
+      badge.className = 'ann-target ann-target-' + role;
+      badge.textContent = app.permissions.roleNames[role];
+      audience.append(badge);
+    }
+    meta.append(audience);
+    return meta;
   }
 
   function annRenderList(area, rows) {
@@ -97,7 +124,7 @@ const createAnnouncements = app => {
       time.textContent = '發布日期 ' + annTime(a.created_at);
       body.className = 'announcement-message';
       body.textContent = a.body;
-      article.append(time, body);
+      article.append(annMeta(a, time), body);
       fragment.append(article);
     }
     area.replaceChildren(fragment);
@@ -145,7 +172,15 @@ const createAnnouncements = app => {
       if (dialog.open) annCloseNotice();
       return;
     }
-    if (dialog.open && unread.length === annShown.length && unread.every((a, i) => a.id === annShown[i].id))
+    if (
+      dialog.open &&
+      unread.length === annShown.length &&
+      unread.every((a, i) =>
+        a.id === annShown[i].id &&
+        a.to_visitors === annShown[i].to_visitors &&
+        a.to_standard === annShown[i].to_standard
+      )
+    )
       return;
     const list = $('annUnreadList'),
       top = dialog.open ? list.scrollTop : 0;
@@ -238,12 +273,7 @@ const createAnnouncements = app => {
   }
 
   function annAudienceText(a) {
-    return [
-      a.to_visitors ? app.permissions.roleNames.viewer : '',
-      a.to_standard ? app.permissions.roleNames.standard : '',
-    ]
-      .filter(Boolean)
-      .join('、');
+    return annTargets(a).map(role => app.permissions.roleNames[role]).join('、');
   }
 
   async function annManageList() {
@@ -270,14 +300,14 @@ const createAnnouncements = app => {
         const item = document.createElement('div');
         item.className = 'announcement-entry';
         const head = document.createElement('strong');
-        head.textContent = (a.withdrawn_at ? '已撤回' : '發布中') + ' ｜ ' + annAudienceText(a);
+        head.textContent = a.withdrawn_at ? '已撤回' : '發布中';
         const time = document.createElement('p');
         time.className = 'sub';
         time.textContent = annTime(a.created_at);
         const body = document.createElement('div');
         body.className = 'announcement-message';
         body.textContent = a.body;
-        item.append(head, time, body);
+        item.append(annMeta(a, head), time, body);
         if (!a.withdrawn_at) {
           const btn = document.createElement('button');
           btn.type = 'button';
