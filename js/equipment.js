@@ -1,4 +1,4 @@
-/* TCPD-V7.34 */
+/* TCPD-V7.35 */
 'use strict';
 
 // 裝備清單、分類與資格表
@@ -241,10 +241,14 @@ const createEquipment = app => {
       x => `<article class="equipment-item"><div class="equip-label"><strong class="equip-name">${esc(x.name)}</strong>${equipmentCatalogPhoto(x)}</div>
   ${editable ? `<div class="actions"><button type="button" class="small" data-action="equipment-edit-item" data-id="${esc(x.id)}" aria-label="編輯 ${esc(x.name)}">編輯</button><button type="button" class="small danger" data-action="equipment-delete-item" data-id="${esc(x.id)}" aria-label="移除 ${esc(x.name)}">移除</button></div>` : ''}</article>`;
     const empty = `<p class="record-empty">尚未新增物品。${editable ? '按「新增物品」登記第一件道具。' : ''}</p>`;
+    const rename = g =>
+      editable && customEquipmentId(g.id)
+        ? `<button type="button" class="small catalog-rename" data-action="equipment-rename-category" data-id="${esc(g.id)}" aria-label="修改類別名稱 ${esc(g.name)}">修改名稱</button>`
+        : '';
     return `<section class="panel" id="equipmentList"><div class="panel-head"><div><div class="eyebrow">ITEM REGISTER / 裝備檔案</div><h2>可購買物品管理</h2></div>
   ${editable ? '<div class="catalog-tools"><button type="button" data-action="equipment-add-category">＋ 新增類別</button><button type="button" class="primary" data-action="equipment-add-item">＋ 新增物品</button></div>' : ''}</div>
   <div class="catalog-filters" role="group" aria-label="依物品類別篩選">${filters}</div>
-  <div class="catalog-groups">${shown.map(g => `<section class="catalog-group" data-category-id="${esc(g.id)}"><h3>${esc(g.name)}<small>${g.items.length} 項</small></h3>${g.items.length ? `<div class="equipment-items">${g.items.map(entry).join('')}</div>` : empty}</section>`).join('') || empty}</div>
+  <div class="catalog-groups">${shown.map(g => `<section class="catalog-group" data-category-id="${esc(g.id)}"><h3>${esc(g.name)}<small>${g.items.length} 項</small>${rename(g)}</h3>${g.items.length ? `<div class="equipment-items">${g.items.map(entry).join('')}</div>` : empty}</section>`).join('') || empty}</div>
   <div class="panel-foot"><span>共 ${items.length} 項物品</span><span>TCPD · RP 裝備登記</span></div></section>`;
   }
 
@@ -261,27 +265,40 @@ const createEquipment = app => {
     return `<label class="field" id="categoryNameField" ${hidden ? 'hidden' : ''}>類別名稱<input id="equipmentCategoryName" maxlength="24" ${hidden ? 'disabled' : 'required'} placeholder="輸入 1 至 24 字"><span class="sub">名稱不可重複，最多 24 字。</span></label>`;
   }
 
-  function readNewCategory() {
+  function readCategory(id = null) {
     const name = $('equipmentCategoryName').value.trim(),
       key = equipmentNameKey(name);
     if (!key || name.length > 24) return fieldError('請輸入 1 至 24 字的類別名稱。');
-    if (key === '全部' || equipmentCategories().some(c => equipmentNameKey(c.name) === key))
+    if (key === '全部' || equipmentCategories().some(c => c.id !== id && equipmentNameKey(c.name) === key))
       return fieldError('類別名稱已存在，請換一個名稱。');
-    return { id: 'eq-' + uid(), name };
+    return { id: id ?? 'eq-' + uid(), name };
   }
 
-  function addEquipmentCategory() {
+  function equipmentCategoryModal(id = null) {
     if (!can('equipment')) return;
+    const existing = shared.data.equipmentCategories?.find(c => c.id === id);
+    if (id !== null && !existing) return;
     const epoch = shared.accessEpoch;
-    openModal('ITEM CATEGORY / 裝備分類', '新增類別', categoryNameField(), () => {
+    openModal('ITEM CATEGORY / 裝備分類', existing ? '修改類別名稱' : '新增類別', categoryNameField(), () => {
       if (!can('equipment') || epoch !== shared.accessEpoch) return;
-      const category = readNewCategory();
+      const category = readCategory(id);
       if (!category) return;
+      if (existing) {
+        if (!shared.data.equipmentCategories?.includes(existing)) return fieldError('類別已更新，請重新開啟。');
+        if (category.name === existing.name) return $('modal').close();
+        existing.name = category.name;
+        commit('已修改類別名稱');
+        return;
+      }
       shared.data = withEquipmentCategories(shared.data);
       shared.data.equipmentCategories.push(category);
       shared.equipmentFilter = category.id;
       commit('已新增類別');
     });
+    if (existing) {
+      $('equipmentCategoryName').value = existing.name;
+      $('equipmentCategoryName').select();
+    }
   }
 
   function itemCategoryField(item) {
@@ -429,8 +446,8 @@ const createEquipment = app => {
     validateEquipment,
     equipmentImage,
     renderEquipment,
-    readNewCategory,
-    addEquipmentCategory,
+    readCategory,
+    equipmentCategoryModal,
     itemCategoryField,
     equipmentItemModal,
     equipmentRuleModal,

@@ -1,4 +1,4 @@
-/* TCPD-V7.34 */
+/* TCPD-V7.35 */
 'use strict';
 
 // 跨頁面操作及表單事件
@@ -171,7 +171,10 @@ const createActions = app => {
           break;
         }
         case 'equipment-add-category':
-          app.equipment.addEquipmentCategory();
+          app.equipment.equipmentCategoryModal();
+          break;
+        case 'equipment-rename-category':
+          if (id) app.equipment.equipmentCategoryModal(id);
           break;
         case 'equipment-add-item':
           app.equipment.equipmentItemModal();

@@ -1,4 +1,4 @@
-/* TCPD-V7.34 */
+/* TCPD-V7.35 */
 'use strict';
 
 // 手動公告、未讀狀態與歷史公告
@@ -78,7 +78,7 @@ const createAnnouncements = app => {
           seen.has(a.id)
         )
           return false;
-        // 對象由伺服器篩選，公開畫面再排除未發給 Visiter 的公告。
+        // 對象由伺服器篩選，公開畫面再排除未發給警員的公告。
         if (visitor && a.to_visitors === false) return false;
         seen.add(a.id);
         return true;

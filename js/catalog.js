@@ -1,4 +1,4 @@
-/* TCPD-V7.34 */
+/* TCPD-V7.35 */
 'use strict';
 
 // 清單共用的圖片、名稱編輯與辨識
@@ -176,7 +176,7 @@ const createCatalog = app => {
           if (!can('equipment')) return;
           const category = $('catalogCategory').value;
           if (category === 'new') {
-            created = app.equipment.readNewCategory();
+            created = app.equipment.readCategory();
             if (!created) return;
           }
           record.category =

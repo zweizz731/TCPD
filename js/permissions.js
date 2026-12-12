@@ -1,4 +1,4 @@
-/* TCPD-V7.34 */
+/* TCPD-V7.35 */
 'use strict';
 
 // 角色權限、操作檢查及權限設定
@@ -15,7 +15,7 @@ const createPermissions = app => {
   const fullAdmin = () => shared.isAdmin && shared.adminLevel === 'full';
 
   // V7.26 顯示名稱依登入身分決定，與各頁的編輯狀態分開。
-  const roleNames = Object.freeze({ viewer: 'Visiter', standard: 'Admin', full: 'Super Admin' });
+  const roleNames = Object.freeze({ viewer: '警員', standard: '管理警員', full: '琉璃 薇薇' });
 
   const currentRoleName = () => (shared.localPreview ? roleNames.full : roleNames[shared.adminLevel]);
 
@@ -108,7 +108,7 @@ const createPermissions = app => {
     dialog.className = 'modal';
     dialog.style.maxWidth = '850px';
     dialog.style.width = 'min(850px,94vw)';
-    dialog.innerHTML = `<div class="panel" style="padding:20px"><div class="panel-head"><div><div class="eyebrow">ADMIN / ROLE PERMISSIONS</div><h2>後台 · 權限管理</h2></div><button type="button" id="closePermission">關閉</button></div><form id="permissionForm"><div class="table-wrap"><table><thead><tr><th>功能</th><th>${roleNames.viewer}</th><th>${roleNames.standard}</th><th>${roleNames.full}</th></tr></thead><tbody>${Object.entries(
+    dialog.innerHTML = `<div class="panel" style="padding:20px"><div class="panel-head"><div><div class="eyebrow">TCPD / ROLE PERMISSIONS</div><h2>後台 · 權限管理</h2></div><button type="button" id="closePermission">關閉</button></div><form id="permissionForm"><div class="table-wrap"><table><thead><tr><th>功能</th><th>${roleNames.viewer}</th><th>${roleNames.standard}</th><th>${roleNames.full}</th></tr></thead><tbody>${Object.entries(
       PERMISSION_LABELS
     )
       .map(

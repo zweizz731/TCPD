@@ -1,4 +1,4 @@
-/* TCPD-V7.34 */
+/* TCPD-V7.35 */
 'use strict';
 
 // 警員名冊、篩選、快速編輯及人事異動
@@ -147,6 +147,11 @@ const createRoster = app => {
       if (!keep.has(i)) col.remove();
       else col.style.width = effective[i] + 'px';
     });
+    // 在移除隱藏欄位前，將可快速編輯的欄位標題與下方按鈕一同置中。
+    for (const cell of table.tBodies[0].rows[0].cells) {
+      if (cell.querySelector('.roster-quick'))
+        table.tHead.rows[0].cells[cell.cellIndex].classList.add('quick-heading');
+    }
     for (const row of table.rows) {
       if (row.cells.length === 1 && row.cells[0].hasAttribute('colspan')) {
         row.cells[0].colSpan = keep.size - (shared.isAdmin ? 0 : 1);
@@ -244,7 +249,10 @@ const createRoster = app => {
   function quickCell(o, field, content) {
     if (!shared.isAdmin || shared.active !== 'officers' || app.personnel.isFormer(o)) return content;
     const label = quickLabels[field];
-    return `<div class="roster-quick" data-field="${field}" data-officer="${esc(o.id)}"><div class="quick-value">${content}</div><button type="button" class="quick-edit" aria-label="編輯 ${esc(o.name)} ${esc(label)}" title="編輯${esc(label)}">✎</button></div>`;
+    const empty = !content.trim() || content === app.personnel.displayValue('') ||
+      ((field === 'hireDays' || field === 'rankDays') && content === '—');
+    const value = empty ? '' : `<div class="quick-value">${content}</div>`;
+    return `<div class="roster-quick" data-field="${field}" data-officer="${esc(o.id)}">${value}<button type="button" class="quick-edit" aria-label="編輯 ${esc(o.name)} ${esc(label)}" title="編輯${esc(label)}">✎</button></div>`;
   }
 
   shared.quickEditor = null;
