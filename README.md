@@ -1,28 +1,44 @@
-# TCPD
-Time City Police Department
+# TCPD 警務管理系統
 
-## 網站檔案
+網站入口為 [GitHub Pages](https://zweizz731.github.io/TCPD/)。這是直接發布的靜態網站，無須建置或安裝套件。開發及打包時請保留資源的相對路徑。
 
-- `index.html` 是 GitHub Pages 入口。
-- `css/style.css` 定義主站樣式與手機版排版。
-- `js/route.js` 在網頁顯示前判斷罰金計算器的獨立入口。
-- `js/app.js` 包含網站功能、Supabase 連線與版本檢查。
-- `assets/` 存放內建圖片。檔名中的 SHA-256 用於核對備份，圖片清單的順序對應既有雲端識別碼。
+## 從功能找到程式
+
+| 功能 | 主要檔案 |
+| --- | --- |
+| 網頁入口、資源載入、介面樣式 | `index.html`、`css/style.css` |
+| 初始化及更新提示 | `js/route.js`、`js/app.js`、`js/version.js` |
+| 導覽、共用對話框、跨頁事件 | `js/navigation.js`、`js/actions.js` |
+| 總覽與統計 | `js/dashboard.js` |
+| 名冊、搜尋、個人檔案、日期與異動 | `js/roster.js`、`js/profile.js`、`js/personnel.js` |
+| 部門和警服 | `js/departments.js`、`js/uniforms.js` |
+| 裝備清單、領用表、車輛及共用編輯視窗 | `js/equipment.js`、`js/issuance.js`、`js/vehicles.js`、`js/catalog.js` |
+| 手動公告、自動人事公告、Discord 晉升公告 | `js/announcements.js`、`js/notices.js`、`js/promotions.js` |
+| 警用文件及獨立罰金計算器 | `js/documents.js`、`js/fines.js` |
+| 權限與系統參數 | `js/permissions.js`、`js/settings.js` |
+| Supabase 公開連線設定、登入、同步 | `js/config.js`、`js/supabase.js` |
+| 歷史紀錄、備份復原、離線草稿 | `js/archives.js`、`js/images.js`、`js/offline.js` |
+| 資料驗證、共用工具、預設清單及圖片 | `js/data.js`、`js/core.js`、`js/seeds.js`、`assets/` |
+
+## 載入與相容性
+
+`js/route.js` 在頁首辨識罰金計算器入口。其他腳本使用 `defer`，瀏覽器可同時下載並依序執行。`js/app.js` 最後載入，在同一個閉包內建立各功能，然後綁定事件並開始同步。模組內部的變數留在各自的函式中，跨功能狀態使用 `app.shared`，跨檔呼叫使用各模組回傳的介面。
+
+新增模組時，在 `index.html` 的 `js/app.js` 前加入帶有 `defer data-tcpd` 的腳本標籤，依既有格式附上版本號，再到 `js/app.js` 接上模組。復原 ZIP 依 `data-tcpd` 清單下載並核對所有腳本。原有圖片清單順序對應雲端識別碼，圖片檔名中的 SHA-256 用於驗證備份。
 
 ## 本機檢查
 
 在儲存庫根目錄執行以下指令，再開啟 `http://127.0.0.1:8000/`。
 
 ```sh
-node --check js/route.js
-node --check js/app.js
+node tools/site.mjs
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-本機網頁沿用正式 Supabase 設定。新增、編輯與還原測試請搭配模擬資料來源。
+檢查工具會核對腳本清單與順序、JavaScript 語法、版本標記和內建圖片的雜湊。它不會連線到正式資料庫。瀏覽器打開的網站則沿用正式 Supabase 連線，請在模擬環境測試會寫入資料的操作。
 
-## 更新與部署
+## 版本與部署
 
-版本變更時，同步更新 HTML 的版本註解、版本標籤、頁尾和資源網址的 `?v=`，以及 CSS、JS 檔案首行的版本註解。完整復原 ZIP 會比對這些版本。若新增靜態檔案，請同步檢查 `recoveryFiles()` 的打包內容。
+每次更新可執行一次 `node tools/site.mjs --bump`，同步遞增 HTML、CSS 和 JavaScript 的版本標記及資源網址。工具僅修改本機檔案，請再執行 `node tools/site.mjs` 及瀏覽器測試。
 
-部署時將 `index.html`、`assets/`、`css/`、`js/` 和 `.nojekyll` 放在同一層，保留子資料夾結構。請勿將含個人資料的 JSON、復原 ZIP、SQL 或私人金鑰提交至公開儲存庫。
+部署時將 `index.html`、`.nojekyll`、`assets/`、`css/` 和 `js/` 放在同一層。公開網站不需要測試資料、私人金鑰、含個人資料的 JSON、資料庫 SQL 或完整復原 ZIP。
