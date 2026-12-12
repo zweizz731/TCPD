@@ -1,4 +1,4 @@
-/* TCPD-V7.43 */
+/* TCPD-V7.44 */
 'use strict';
 
 // 警員名冊、篩選、快速編輯及人事異動
@@ -270,6 +270,17 @@ const createRoster = app => {
     ...(shared.active === 'former' ? [] : ['升降職天數']),
     '管理',
   ];
+
+  function rosterActions(o) {
+    if (!shared.isAdmin) return '';
+    const former = app.personnel.isFormer(o);
+    const button = (action, label, danger = false) =>
+      `<button type="button" class="small${danger ? ' danger' : ''}" data-action="${action}" data-id="${esc(o.id)}">${label}</button>`;
+    const actions = [button('edit-officer', '編輯')];
+    if (former) actions.push(button('restore-officer', '回復職位'));
+    if (!former || fullAdmin()) actions.push(button('delete-officer', former ? '永久刪除' : '移除', true));
+    return `<div class="actions">${actions.join('')}</div>`;
+  }
 
   function rosterRankControl(o) {
     return (
@@ -547,6 +558,7 @@ const createRoster = app => {
         previous.set(row.dataset.officerId, row.classList.contains('card-open'));
       });
     }
+    const actionWidth = shared.active === 'former' ? (fullAdmin() ? 234 : 156) : 130;
     const widths = [
       130,
       100,
@@ -564,15 +576,15 @@ const createRoster = app => {
       ...(shared.active === 'former' ? [] : [110]),
       160,
       ...(shared.active === 'former' ? [] : [160]),
-      130,
+      actionWidth,
     ];
-    const tableWidth = widths.reduce((a, b) => a + b, 0) - (shared.isAdmin ? 0 : 130);
+    const tableWidth = widths.reduce((a, b) => a + b, 0) - (shared.isAdmin ? 0 : actionWidth);
     $('officerRows').innerHTML =
       `<div class="roster-pan"><span>←</span><input id="rosterPan" type="range" min="0" max="0" value="0" step="1" aria-label="左右移動警員名冊"><span>→</span></div><div class="table-wrap roster-viewport" tabindex="0" aria-label="警員名冊，可上下及左右捲動"><table class="roster-table ${shared.active === 'former' ? 'former-roster' : 'active-roster'}" style="--roster-width:${tableWidth}px"><colgroup>${widths.map((w, i) => `<col class="roster-col-${i + 1}" style="width:${w}px">`).join('')}</colgroup><thead><tr>${rosterHeaders()
         .map(h => `<th scope="col">${!shared.isAdmin && h === '管理' ? '檢視' : h}</th>`)
         .join(
           ''
-        )}</tr></thead><tbody>${list.length ? list.map(o => `<tr data-officer-id="${esc(o.id)}" class="${shared.active === 'officers' ? app.personnel.officerHighlightClass(o) : app.personnel.formerHighlightClass(o)}"><td class="officername">${quickCell(o, 'name', `<button type="button" class="officer-link" data-action="open-profile" data-id="${esc(o.id)}" aria-label="檢視 ${esc(o.name)} 個人檔案">${esc(o.name)}</button>${app.personnel.englishNameLine(o)}${app.personnel.isFormer(o) ? '<span class="english" style="color:var(--red)">離職／革職</span>' : ''}`)}</td><td class="idtext ${identifierIssue(o, 'number', dupN) ? 'duplicate-cell' : ''}">${quickCell(o, 'number', `${esc(o.number)}${identifierIssue(o, 'number', dupN) ? `<span class="english">${esc(identifierIssue(o, 'number', dupN))}</span>` : ''}`)}</td><td>${rosterRankControl(o)}</td><td>${app.core.rankInsignia(o.rank)}</td><td>${quickCell(o, 'phone', app.personnel.displayValue(o.phone))}</td><td>${quickCell(o, 'bbcall', app.personnel.displayValue(o.bbcall))}</td><td class="mono ${identifierIssue(o, 'locker', dupL) ? 'duplicate-cell' : ''}">${quickCell(o, 'locker', `${app.personnel.displayValue(o.locker)}${identifierIssue(o, 'locker', dupL) ? `<span class="english">${esc(identifierIssue(o, 'locker', dupL))}</span>` : ''}`)}</td><td>${quickCell(o, 'memberships', shared.active === 'officers' ? app.profile.compactQualifications(o) : app.profile.departmentQualifications(o))}</td>${shared.active === 'officers' ? `<td>${app.core.vehicleQualification(o.rank)}</td>` : ''}<td>${quickCell(o, 'discord', app.personnel.displayValue(o.discord))}</td><td>${quickCell(o, 'notes', app.personnel.displayValue(o.notes))}</td><td>${quickCell(o, 'counts', `<span class="count-good">獎勵 ${o.rewards ?? 0} 次</span><br><span class="count-bad">懲罰 ${o.penalties ?? 0} 次</span>`)}</td><td class="mono">${quickCell(o, 'hireDate', app.personnel.displayValue(o.hireDate))}</td>${shared.active === 'officers' ? `<td class="mono roster-days">${quickCell(o, 'hireDays', app.personnel.dayCount(o.hireDate))}</td>` : ''}<td>${quickCell(o, 'rankDates', app.personnel.dateEvents(o))}</td>${shared.active === 'officers' ? `<td class="mono roster-days" title="依最近一次升職或降職日期計算">${quickCell(o, 'rankDays', app.personnel.dayCount(app.personnel.latestRankDate(o)))}</td>` : ''}<td><div class="actions"><button class="small" data-action="edit-officer" data-id="${esc(o.id)}">編輯</button>${app.personnel.isFormer(o) && !fullAdmin() ? `<button class="small" data-action="restore-officer" data-id="${esc(o.id)}">回復職位</button>` : `<button class="small danger" data-action="delete-officer" data-id="${esc(o.id)}">${app.personnel.isFormer(o) ? '永久刪除' : '移除'}</button>`}</div></td></tr>`).join('') : `<tr><td colspan="${rosterHeaders().length}">${blank}</td></tr>`}</tbody></table></div>`;
+        )}</tr></thead><tbody>${list.length ? list.map(o => `<tr data-officer-id="${esc(o.id)}" class="${shared.active === 'officers' ? app.personnel.officerHighlightClass(o) : app.personnel.formerHighlightClass(o)}"><td class="officername">${quickCell(o, 'name', `<button type="button" class="officer-link" data-action="open-profile" data-id="${esc(o.id)}" aria-label="檢視 ${esc(o.name)} 個人檔案">${esc(o.name)}</button>${app.personnel.englishNameLine(o)}${app.personnel.isFormer(o) ? '<span class="english" style="color:var(--red)">離職／革職</span>' : ''}`)}</td><td class="idtext ${identifierIssue(o, 'number', dupN) ? 'duplicate-cell' : ''}">${quickCell(o, 'number', `${esc(o.number)}${identifierIssue(o, 'number', dupN) ? `<span class="english">${esc(identifierIssue(o, 'number', dupN))}</span>` : ''}`)}</td><td>${rosterRankControl(o)}</td><td>${app.core.rankInsignia(o.rank)}</td><td>${quickCell(o, 'phone', app.personnel.displayValue(o.phone))}</td><td>${quickCell(o, 'bbcall', app.personnel.displayValue(o.bbcall))}</td><td class="mono ${identifierIssue(o, 'locker', dupL) ? 'duplicate-cell' : ''}">${quickCell(o, 'locker', `${app.personnel.displayValue(o.locker)}${identifierIssue(o, 'locker', dupL) ? `<span class="english">${esc(identifierIssue(o, 'locker', dupL))}</span>` : ''}`)}</td><td>${quickCell(o, 'memberships', shared.active === 'officers' ? app.profile.compactQualifications(o) : app.profile.departmentQualifications(o))}</td>${shared.active === 'officers' ? `<td>${app.core.vehicleQualification(o.rank)}</td>` : ''}<td>${quickCell(o, 'discord', app.personnel.displayValue(o.discord))}</td><td>${quickCell(o, 'notes', app.personnel.displayValue(o.notes))}</td><td>${quickCell(o, 'counts', `<span class="count-good">獎勵 ${o.rewards ?? 0} 次</span><br><span class="count-bad">懲罰 ${o.penalties ?? 0} 次</span>`)}</td><td class="mono">${quickCell(o, 'hireDate', app.personnel.displayValue(o.hireDate))}</td>${shared.active === 'officers' ? `<td class="mono roster-days">${quickCell(o, 'hireDays', app.personnel.dayCount(o.hireDate))}</td>` : ''}<td>${quickCell(o, 'rankDates', app.personnel.dateEvents(o))}</td>${shared.active === 'officers' ? `<td class="mono roster-days" title="依最近一次升職或降職日期計算">${quickCell(o, 'rankDays', app.personnel.dayCount(app.personnel.latestRankDate(o)))}</td>` : ''}<td>${rosterActions(o)}</td></tr>`).join('') : `<tr><td colspan="${rosterHeaders().length}">${blank}</td></tr>`}</tbody></table></div>`;
     const wrap = $('officerRows').querySelector('.table-wrap'),
       pan = $('rosterPan');
     applyRosterMode(wrap.querySelector('table'), widths);

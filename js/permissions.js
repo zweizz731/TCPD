@@ -1,4 +1,4 @@
-/* TCPD-V7.43 */
+/* TCPD-V7.44 */
 'use strict';
 
 // 角色權限、操作檢查及權限設定
@@ -228,7 +228,7 @@ const createPermissions = app => {
         true
       );
     $('permissionAdmin').onclick = openPermissionAdmin;
-    $('highlightSettings').onclick = () => void app.settings.openSystemSettings();
+    $('highlightSettings').onclick = () => void app.settings.openSystemSettings({ highlightsOnly: true });
   }
 
   return Object.freeze({

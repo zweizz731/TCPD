@@ -1,4 +1,4 @@
-/* TCPD-V7.43 */
+/* TCPD-V7.44 */
 'use strict';
 
 // 頁面切換、導覽與共用對話框
@@ -264,7 +264,7 @@ const createNavigation = app => {
   render = function (...args) {
     const r = renderV78Previous.apply(this, args);
     if (shared.active === 'dashboard') app.dashboard.renderDashboard();
-    $('highlightSettings').hidden = !shared.isAdmin || fullAdmin() || shared.offlineMode;
+    $('highlightSettings').hidden = !shared.isAdmin || !shared.authToken || shared.offlineMode;
     if (!shared.isAdmin || shared.offlineMode) {
       $('systemSettingsDialog')?.close();
     }

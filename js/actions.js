@@ -1,4 +1,4 @@
-/* TCPD-V7.43 */
+/* TCPD-V7.44 */
 'use strict';
 
 // 跨頁面操作及表單事件
@@ -265,7 +265,7 @@ const createActions = app => {
               if (!can('permanent_delete')) return;
               confirmModal(
                 '永久刪除歷史人事檔案',
-                `確定永久刪除 ${o.number} · ${o.name}？此操作會刪除完整資料及部門任職紀錄，無法復原。若要恢復在職，請使用編輯功能。`,
+                `確定永久刪除 ${o.number} · ${o.name}？此操作會刪除完整資料及部門任職紀錄，無法復原。若要恢復在職，請取消並選擇「回復職位」。`,
                 () => {
                   if (!can('permanent_delete')) return;
                   shared.data.officers = shared.data.officers.filter(x => x.id !== id);
