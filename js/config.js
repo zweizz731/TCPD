@@ -1,4 +1,4 @@
-/* TCPD-V7.41 */
+/* TCPD-V7.42 */
 'use strict';
 
 // Supabase 專案連線設定

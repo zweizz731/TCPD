@@ -51,8 +51,25 @@ function page() {
 
 test('預設九案依反序列出案名，瀏覽時不寫入文件', () => {
   const p = page();
+  assert.doesNotMatch(p.view.innerHTML, /由小到大|從小到大|case-order/);
   assert.deepEqual(p.priority(), ['洞穴金庫', '下水道搶劫', '珠寶店', '超市', '機場搶劫', '銀行分行', '便利店', '走私車', 'ATM']);
   assert.equal(p.shared.data.documents.length, 1);
+});
+
+test('新案件插入中間再調至首尾，優先級在每次儲存後自動更新', () => {
+  const p = page();
+  const original = p.priority();
+  p.app.robbery.addCase();
+  p.save({ name: '測試案', position: '2' });
+  const inserted = original.slice();
+  inserted.splice(original.length - 2, 0, '測試案');
+  assert.deepEqual(p.priority(), inserted);
+  p.click({ caseEdit: '2' });
+  p.save({ name: '測試案', position: '0' });
+  assert.deepEqual(p.priority(), [...original, '測試案']);
+  p.click({ caseEdit: '0' });
+  p.save({ name: '測試案', position: '9' });
+  assert.deepEqual(p.priority(), ['測試案', ...original]);
 });
 
 test('條件緊接案名，接應車備註只出現在歹徒車數下方', () => {

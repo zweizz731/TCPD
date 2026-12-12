@@ -1,4 +1,4 @@
-/* TCPD-V7.41 */
+/* TCPD-V7.42 */
 'use strict';
 
 // 案件只存一份，依規模由小到大排列。優先級永遠使用同一份清單的反序。
@@ -89,7 +89,7 @@ const createRobbery = app => {
     openModal('TCPD / ROBBERY RULES', item ? '編輯案件' : '新增案件', `
       <div class="case-form">
         ${input('name', 'required')}
-        <label class="field">案件排序（由小到大）<select name="position">${position}</select></label>
+        <label class="field">案件等級<select name="position">${position}</select></label>
         <div class="case-wide">${input('condition', 'placeholder="例如快閃"')}</div>
         ${input('people', count)}${input('cars', vehicles)}
         ${input('police', count)}${input('patrol', vehicles)}
@@ -97,7 +97,7 @@ const createRobbery = app => {
         <div class="case-wide">${input('limit', 'placeholder="未分區時填寫"')}</div>
         ${input('city')}${input('central')}
         <label class="field case-wide">補充細節<textarea name="extra" rows="2" placeholder="每行一項">${esc(draft.extra?.replaceAll('\t', '\n'))}</textarea></label>
-        <p class="sub case-wide">除案件名稱外，清空欄位並儲存即可移除內容。優先級會依案件排序自動反向排列。</p>
+        <p class="sub case-wide">儲存後，案件響應優先級會依所選等級自動更新。除案件名稱外，清空欄位並儲存即可移除內容。</p>
       </div>`, () => {
         if (!editable()) return;
         const fields = new FormData($('modalForm'));
@@ -177,7 +177,7 @@ const createRobbery = app => {
     ).join('');
     view.innerHTML = `<div class="case-page"><div class="case-layout">
       <section class="panel case-details" aria-labelledby="casesHeading">
-        <div class="panel-head"><h2 id="casesHeading">案件細則</h2><span class="case-order">由小到大</span></div>
+        <div class="panel-head"><h2 id="casesHeading">案件細則</h2></div>
         ${cases.map((c, i) => caseDetails(c, i, manage)).join('') || '<p class="record-empty">尚無案件。</p>'}
       </section>
       <aside class="case-side">
