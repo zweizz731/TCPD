@@ -1,4 +1,4 @@
-/* TCPD-V7.39 */
+/* TCPD-V7.40 */
 'use strict';
 
 // 頁面切換、導覽與共用對話框
@@ -67,6 +67,7 @@ const createNavigation = app => {
     ],
     departments: ['04 / DIVISION RECORDS', '部門管理', '部門編制 · 成員及部門職位', '＋ 新增部門'],
     documents: ['08 / POLICE DOCUMENTS', '警用文件', '內部文件 · 參考資料及離線工具', '＋ 新增文件'],
+    robbery: ['08B / ROBBERY RULES', '搶案規則', '人數、車輛及火力上限 · 「—」表示未指定', '＋ 新增案件'],
     ranks: ['09 / RANK STRUCTURE', '階級制度', '由最高階至最低階排列', ''],
     equipment: [
       '05 / EQUIPMENT RECORDS',
@@ -164,6 +165,7 @@ const createNavigation = app => {
       }
     }
     if (shared.active === 'documents') app.documents.renderDocuments();
+    if (shared.active === 'robbery') app.robbery.render();
     if (shared.active === 'ranks') renderRanks();
     if (shared.active === 'settings') app.archives.renderSettings();
     if (shared.active === 'history') app.archives.renderHistory();

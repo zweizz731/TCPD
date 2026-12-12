@@ -1,4 +1,4 @@
-/* TCPD-V7.39 */
+/* TCPD-V7.40 */
 'use strict';
 
 // 建立功能模組、註冊事件並啟動網站
@@ -33,6 +33,7 @@
     app.issuance = createIssuance(app);
     app.vehicles = createVehicles(app);
     app.documents = createDocuments(app);
+    app.robbery = createRobbery(app);
     app.announcements = createAnnouncements(app);
     app.notices = createNotices(app);
     app.ticker = createTicker(app);
@@ -51,6 +52,7 @@
     app.offline.bindEvents();
     app.permissions.bindEvents();
     app.announcements.bindEvents();
+    if (location.hash === '#robbery') shared.active = 'robbery';
 
     // 取得初始資料並維持原本的刷新週期。
     setInterval(() => void app.settings.refreshV78Config(), 10000);

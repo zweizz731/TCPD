@@ -1,4 +1,4 @@
-/* TCPD-V7.39 */
+/* TCPD-V7.40 */
 'use strict';
 
 // 角色權限、操作檢查及權限設定
@@ -26,7 +26,7 @@ const createPermissions = app => {
     equipment: '警用裝備及購買資格',
     issuance: '警員領用裝備',
     vehicles: '警用車輛',
-    documents: '警用文件／罰金計算器維護',
+    documents: '警用文件／罰金計算器／搶案規則',
     history: '歷史紀錄查看／比對',
     history_export: '歷史 LOG 匯出（介面）',
     single_restore: '單筆歷史還原',
@@ -73,6 +73,7 @@ const createPermissions = app => {
       issuance: 'issuance',
       vehicles: 'vehicles',
       documents: 'documents',
+      robbery: 'documents',
     }[shared.active];
   }
 

@@ -1,4 +1,4 @@
-/* TCPD-V7.39 */
+/* TCPD-V7.40 */
 'use strict';
 
 // 跨頁面操作及表單事件
@@ -17,6 +17,7 @@ const createActions = app => {
     $('closeModal').onclick = $('cancelModal').onclick = () => $('modal').close();
     $('mainAction').onclick = () => {
       if (!shared.isAdmin) return;
+      if (shared.active === 'robbery') return app.robbery.addCase();
       shared.active === 'officers'
         ? app.roster.officerModal()
         : shared.active === 'uniform' || app.uniforms.inDepartmentUniform()
@@ -227,7 +228,7 @@ const createActions = app => {
           break;
         case 'document-delete': {
           const doc = shared.data.documents.find(x => x.id === id);
-          if (doc)
+          if (doc && !app.robbery.isRulebook(doc))
             confirmModal('刪除文件', `確定移除「${doc.title}」？`, () => {
               shared.data.documents = shared.data.documents.filter(x => x.id !== id);
               commit('已移除文件');

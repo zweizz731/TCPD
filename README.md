@@ -15,6 +15,7 @@
 | 裝備清單、領用表、車輛及共用編輯視窗 | `js/equipment.js`、`js/issuance.js`、`js/vehicles.js`、`js/catalog.js` |
 | 手動公告、名冊跑馬燈、人事異動公告、Discord 晉升公告 | `js/announcements.js`、`js/ticker.js`、`js/notices.js`、`js/promotions.js` |
 | 警用文件及獨立罰金計算器 | `js/documents.js`、`js/fines.js` |
+| 搶案規則、案件響應優先級及共通規則 | `js/robbery.js` |
 | 權限與系統參數 | `js/permissions.js`、`js/settings.js` |
 | Supabase 公開連線設定、登入、同步 | `js/config.js`、`js/supabase.js` |
 | 歷史紀錄、備份復原、離線草稿 | `js/archives.js`、`js/images.js`、`js/offline.js` |
@@ -25,6 +26,8 @@
 `js/route.js` 在頁首辨識罰金計算器入口。其他腳本使用 `defer`，瀏覽器可同時下載並依序執行。`js/app.js` 最後載入，在同一個閉包內建立各功能，然後綁定事件並開始同步。模組內部的變數留在各自的函式中，跨功能狀態使用 `app.shared`，跨檔呼叫使用各模組回傳的介面。
 
 新增模組時，在 `index.html` 的 `js/app.js` 前加入帶有 `defer data-tcpd` 的腳本標籤，依既有格式附上版本號，再到 `js/app.js` 接上模組。復原 ZIP 依 `data-tcpd` 清單下載並核對所有腳本。原有圖片清單順序對應雲端識別碼，圖片檔名中的 SHA-256 用於驗證備份。
+
+搶案規則沿用 `documents` 的編輯權限及備份格式。首次儲存時才建立 `tcpd-robbery-rules` 文件，其 `description` 依序存放定位字元分欄的案件表、空行及共通規則。表頭是儲存格式的一部分。空表表示案件已清空，只有缺少這份文件時才載入內建九案。優先級直接反向讀取案件表。
 
 ## 本機檢查
 

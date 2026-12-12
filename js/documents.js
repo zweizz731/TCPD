@@ -1,4 +1,4 @@
-/* TCPD-V7.39 */
+/* TCPD-V7.40 */
 'use strict';
 
 // 警用文件與罰則編輯
@@ -187,13 +187,15 @@ const createDocuments = app => {
   }
 
   function renderDocuments() {
+    const documents = shared.data.documents.filter(d => !app.robbery.isRulebook(d));
     $('view').innerHTML =
-      `<div class="panel"><div class="panel-head"><div><div class="eyebrow">POLICE DOCUMENTS / INTERNAL RESOURCES</div><h2>警用文件</h2><p class="sub">文件連結、內部指引及離線工具</p></div><span class="sortnote">${shared.data.documents.length} 份文件</span></div><div class="document-list">${shared.data.documents.map(d => `<article class="document-card"><div class="document-top"><div><div class="eyebrow">${d.url === 'attachment:TC2.html' ? 'OFFLINE TOOL / 離線工具' : 'DOCUMENT / 文件'}</div><h3>${d.url === 'attachment:TC2.html' ? `<a class="document-title-link" href="${esc(fineCalculatorUrl(d))}" target="_blank" rel="noopener noreferrer" data-fine-open title="在新頁籤開啟罰金計算器（無需下載）">${esc(d.title)}</a>` : `<a class="document-title-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.title)}</a>`}</h3></div>${shared.isAdmin ? `<div class="actions">${d.url === 'attachment:TC2.html' && can('documents') ? `<button class="small" data-action="fine-rules-edit" data-id="${esc(d.id)}">維護罰則</button>` : ''}<button class="small" data-action="document-edit" data-id="${esc(d.id)}">編輯</button><button class="small danger" data-action="document-delete" data-id="${esc(d.id)}">移除</button></div>` : ''}</div><div class="document-description">${documentDescription(fineDocumentDescription(d)) || '<span class="muted">尚無說明</span>'}</div></article>`).join('') || '<p class="record-empty">尚未新增文件。</p>'}</div></div>`;
+      `<div class="panel"><div class="panel-head"><div><div class="eyebrow">POLICE DOCUMENTS / INTERNAL RESOURCES</div><h2>警用文件</h2><p class="sub">文件連結、內部指引及離線工具</p></div><span class="sortnote">${documents.length} 份文件</span></div><div class="document-list">${documents.map(d => `<article class="document-card"><div class="document-top"><div><div class="eyebrow">${d.url === 'attachment:TC2.html' ? 'OFFLINE TOOL / 離線工具' : 'DOCUMENT / 文件'}</div><h3>${d.url === 'attachment:TC2.html' ? `<a class="document-title-link" href="${esc(fineCalculatorUrl(d))}" target="_blank" rel="noopener noreferrer" data-fine-open title="在新頁籤開啟罰金計算器（無需下載）">${esc(d.title)}</a>` : `<a class="document-title-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.title)}</a>`}</h3></div>${shared.isAdmin ? `<div class="actions">${d.url === 'attachment:TC2.html' && can('documents') ? `<button class="small" data-action="fine-rules-edit" data-id="${esc(d.id)}">維護罰則</button>` : ''}<button class="small" data-action="document-edit" data-id="${esc(d.id)}">編輯</button><button class="small danger" data-action="document-delete" data-id="${esc(d.id)}">移除</button></div>` : ''}</div><div class="document-description">${documentDescription(fineDocumentDescription(d)) || '<span class="muted">尚無說明</span>'}</div></article>`).join('') || '<p class="record-empty">尚未新增文件。</p>'}</div></div>`;
   }
 
   function documentModal(id) {
     if (!shared.isAdmin) return;
     const d = shared.data.documents.find(x => x.id === id);
+    if (d && app.robbery.isRulebook(d)) return;
     openModal(
       'DOCUMENT / RECORD ENTRY',
       d ? '編輯文件' : '新增文件',
