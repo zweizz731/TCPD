@@ -1,4 +1,4 @@
-/* TCPD-V7.37 */
+/* TCPD-V7.38 */
 'use strict';
 
 // 人事異動公告與近期異動
@@ -56,9 +56,7 @@ const createNotices = app => {
       shared.cloudWriting
     )
       return visible;
-    const changes = recentRankChanges(now).sort(
-      (a, b) => b.date.localeCompare(a.date) || officerSort(a.officer, b.officer)
-    );
+    const changes = recentRankChanges(now).sort((a, b) => officerSort(a.officer, b.officer));
     for (const { officer: o, type, date } of changes) {
       const key = JSON.stringify([o.id, type, date, o.rank]);
       const matches = v79Announcements.some(
@@ -77,7 +75,7 @@ const createNotices = app => {
         to_position: o.rank,
       });
     }
-    return visible.slice(0, 100);
+    return visible;
   }
 
   let v79Announcements = [];
@@ -87,11 +85,19 @@ const createNotices = app => {
   let v79NoticeLoaded = false;
   let midnightTimer;
 
-  function noticeDate(a) {
-    // 雲端公告用台灣發布日，名冊補列的異動只有生效日。
+  function noticeTime(a) {
+    // 雲端公告依發布時間排序，名冊補列的異動依台灣生效日零點排序。
     const created = Date.parse(a.created_at);
-    const date = Number.isFinite(created) ? app.personnel.todayDate(created) : a.effective_date;
-    if (!app.personnel.validDate(date)) return '<span class="notice-date">—</span>';
+    if (Number.isFinite(created)) return created;
+    return app.personnel.validDate(a.effective_date)
+      ? Date.parse(a.effective_date + 'T00:00:00+08:00')
+      : -Infinity;
+  }
+
+  function noticeDate(a) {
+    const time = noticeTime(a);
+    if (!Number.isFinite(time)) return '<span class="notice-date">—</span>';
+    const date = app.personnel.todayDate(time);
     return `<time class="notice-date" datetime="${date}">${date.replaceAll('-', '/')}</time>`;
   }
 
@@ -105,30 +111,85 @@ const createNotices = app => {
     return `<article class="v78-career-item v712-notice-line">${noticeDate(a)}<div class="notice-detail">${detail}</div></article>`;
   }
 
-  function renderV79Notices() {
+  const visibleRows = 7;
+  let sizeObserver;
+
+  // 在底端就跟著最新公告。向上翻閱時，記住第一則可見公告及其相對位置。
+  function noticePosition() {
+    const el = $('v79AutoNotices');
+    if (!el || el.scrollHeight - el.clientHeight - el.scrollTop <= 2) return null;
+    const top = el.getBoundingClientRect().top;
+    const row = [...el.children].find(item => item.getBoundingClientRect().bottom > top);
+    return row && { text: row.textContent, offset: row.getBoundingClientRect().top - top, scroll: el.scrollTop };
+  }
+
+  function layoutNotices(el, position) {
+    sizeObserver?.disconnect();
+    sizeObserver = null;
+    const scrollable = el.childElementCount > visibleRows;
+    el.classList.toggle('notice-scroll', scrollable);
+    if (!scrollable) {
+      el.onscroll = null;
+      el.removeAttribute('tabindex');
+      el.style.removeProperty('--notice-height');
+      return;
+    }
+    el.tabIndex = 0;
+    const rows = [...el.children];
+    const last = rows.slice(-visibleRows);
+    // 手機上日期旁的文字可能換行，以最後七則實際高度決定可捲動區域。
+    let follow = !position;
+    const resize = () => {
+      if (!el.isConnected) return;
+      const height = last.at(-1).getBoundingClientRect().bottom - last[0].getBoundingClientRect().top;
+      el.style.setProperty('--notice-height', Math.ceil(height) + 'px');
+      if (follow) el.scrollTop = el.scrollHeight;
+    };
+    resize();
+    if (position) {
+      const anchor = rows.find(row => row.textContent === position.text);
+      el.scrollTop = anchor
+        ? el.scrollTop + anchor.getBoundingClientRect().top - el.getBoundingClientRect().top - position.offset
+        : position.scroll;
+    }
+    el.onscroll = () => { follow = el.scrollHeight - el.clientHeight - el.scrollTop <= 2; };
+    sizeObserver = new ResizeObserver((_, observer) => {
+      if (el.isConnected) resize();
+      else observer.disconnect();
+    });
+    last.forEach(row => sizeObserver.observe(row));
+  }
+
+  function renderV79Notices(position) {
     clearTimeout(midnightTimer);
     const el = $('v79AutoNotices');
     if (!el) return;
     const now = Date.now();
-    const visible = mergedPersonnelNotices(now);
+    const visible = mergedPersonnelNotices(now)
+      .sort((a, b) => noticeTime(a) - noticeTime(b) || Number(a.id) - Number(b.id) || 0)
+      .slice(-100);
     // 名冊日期精確到日，跨台灣午夜時立即重算，不等下一次雲端輪詢。
     if (visible.some(isRankNotice)) {
       const today = Date.parse(app.personnel.todayDate(now) + 'T00:00:00+08:00');
       midnightTimer = setTimeout(renderV79Notices, today + 86400000 - now);
     }
-    el.innerHTML = v79NoticeError
+    const html = v79NoticeError
       ? `<p class="sub">${esc(v79NoticeError)}</p>`
       : !v79NoticeLoaded
         ? '<p class="sub">讀取公告中…</p>'
         : visible.length
           ? visible.map(noticeRow).join('')
           : '<p class="sub">目前沒有人事異動公告。</p>';
+    if (el.innerHTML === html) return;
+    const previous = position ?? noticePosition();
+    el.innerHTML = html;
+    layoutNotices(el, previous);
   }
 
-  async function refreshV79Notices() {
-    if (shared.active !== 'officers' || shared.profileId || document.hidden) return;
-    renderV79Notices();
-    if (shared.offlineMode || v79NoticeBusy) return;
+  async function refreshV79Notices(position) {
+    if (shared.active !== 'officers' || shared.profileId) return;
+    renderV79Notices(position);
+    if (document.hidden || shared.offlineMode || v79NoticeBusy) return;
     v79NoticeBusy = true;
     try {
       const r = await app.supabase.cloudRPC('tcpd_personnel_announcements', {}, null);
@@ -146,5 +207,5 @@ const createNotices = app => {
     }
   }
 
-  return Object.freeze({ recentPromotions, renderV79Notices, refreshV79Notices });
+  return Object.freeze({ recentPromotions, noticePosition, renderV79Notices, refreshV79Notices });
 };

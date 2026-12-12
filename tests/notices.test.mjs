@@ -10,7 +10,10 @@ const start = Date.parse('2026-12-10T00:00:00+08:00');
 const end = start + 48 * 3600000;
 
 function board(officers, feed) {
-  const panel = {};
+  const panel = {
+    scrollHeight: 0, clientHeight: 0, scrollTop: 0,
+    classList: { toggle() {} }, style: { removeProperty() {} }, removeAttribute() {},
+  };
   const shared = { data: { officers }, active: 'officers', cloudReady: true };
   const app = {
     shared,
@@ -67,6 +70,31 @@ test('缺少發布時間時採用生效日，無日期不顯示錯誤時間', as
   feed[0].effective_date = '';
   assert.doesNotMatch(ui.show(), /<time|1970|NaN|Invalid Date/);
   assert.match(ui.show(), /公告|測試甲/);
+});
+
+test('雲端公告與名冊補列由舊到新，同日按發布時間排列，補列按台灣零點', async () => {
+  const officer = { id: 'a', name: '補列', number: '102', rank: 6, promotionDate: '2026-12-11' };
+  const feed = [
+    ['最新', '2026-12-11T15:00:01+08:00'],
+    ['較早', '2026-12-10T15:59:59Z'],
+    ['中間', '2026-12-11T07:00:00Z'],
+  ].map(([officer_name, created_at]) => ({ ...notice('department_join'), officer_name, created_at }));
+  const ui = board([officer], feed);
+  await ui.refresh();
+  assert.match(ui.show(), /較早.*補列.*中間.*最新/s);
+  ui.shared.cloudPending = true;
+  assert.match(ui.show(), /較早.*中間.*最新/s);
+  assert.doesNotMatch(ui.show(), /補列/);
+});
+
+test('超出上限時保留最新 100 則，同一時間以公告編號排序', async () => {
+  const feed = Array.from({ length: 102 }, (_, i) => ({
+    ...notice('department_join'), id: String(102 - i), officer_name: `公告[${102 - i}]`,
+  }));
+  const ui = board([], feed);
+  await ui.refresh();
+  const names = [...ui.show().matchAll(/公告\[(\d+)\]/g)].map(match => Number(match[1]));
+  assert.deepEqual(names, Array.from({ length: 100 }, (_, i) => i + 3));
 });
 
 for (const kind of ['promotion', 'demotion']) {

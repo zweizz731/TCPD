@@ -1,4 +1,4 @@
-/* TCPD-V7.37 */
+/* TCPD-V7.38 */
 'use strict';
 
 // 名冊資料格式及驗證
@@ -37,7 +37,7 @@ const createData = app => {
 
   shared.data = emptyData();
   shared.storageOK = true;
-  shared.active = 'officers';
+  shared.active = 'dashboard';
   shared.chosen = null;
   shared.query = '';
   shared.rankFilter = '';

@@ -1,4 +1,4 @@
-/* TCPD-V7.37 */
+/* TCPD-V7.38 */
 'use strict';
 
 // 警員名冊、篩選、快速編輯及人事異動
@@ -735,18 +735,18 @@ const createRoster = app => {
   const renderOfficersV717 = renderOfficers;
 
   renderOfficers = function (...args) {
+    const position = app.notices.noticePosition();
     const r = renderOfficersV717.apply(this, args);
     if (shared.active === 'officers' && !shared.profileId) {
       const c = shared.systemConfig;
       const panel = $('view').querySelector('.panel');
       if (panel) {
         const block = document.createElement('div');
-        block.innerHTML = `<div class="settings"><h3>人事異動公告</h3><p class="sub">升降職公告從異動當日 00:00（台灣時間）起算，滿 48 小時下架。修改日期後依新日期重算。公告發布後 ${c.announcement_undo_hours} 小時內調回原職位會撤回，逾時另發公告。其他公告顯示 ${c.announcement_display_hours} 小時。最多顯示 100 則。</p><div id="v79AutoNotices" aria-live="polite"></div></div>`;
+        block.innerHTML = `<div class="settings"><h3 class="notice-heading">人事異動公告</h3><p class="sub">升降職公告從異動當日 00:00（台灣時間）起算，滿 48 小時下架。修改日期後依新日期重算。公告發布後 ${c.announcement_undo_hours} 小時內調回原職位會撤回，逾時另發公告。其他公告顯示 ${c.announcement_display_hours} 小時。最多顯示 100 則。</p><div id="v79AutoNotices" role="region" aria-label="人事異動公告，由舊到新" aria-live="polite"></div></div>`;
         panel.querySelector('.panel-head').after(block.firstElementChild);
         app.ticker.mount($('v79AutoNotices').parentElement);
         app.promotions.mountPromotionBar();
-        app.notices.renderV79Notices();
-        void app.notices.refreshV79Notices();
+        void app.notices.refreshV79Notices(position);
       }
     }
     return r;
