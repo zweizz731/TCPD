@@ -1,4 +1,4 @@
-/* TCPD-V7.31 */
+/* TCPD-V7.32 */
 'use strict';
 
 // 自動人事公告與近期異動
@@ -32,9 +32,22 @@ const createNotices = app => {
 
   // 以雲端公告為準。已由雲端提供的異動，撤回或到期後不再由本次瀏覽的名冊補上。
   const cloudRankEvents = new Set();
+  const isRankNotice = a => a.kind === 'promotion' || a.kind === 'demotion';
 
   function mergedPersonnelNotices(now = Date.now()) {
-    const visible = v79Announcements.filter(a => !a.withdrawn_at && Date.parse(a.expires_at) > now);
+    const byId = new Map(shared.data.officers.map(o => [o.id, o]));
+    const byNumber = new Map(shared.data.officers.map(o => [o.number, o]));
+    const officerFor = a =>
+      a.officer_id ? byId.get(a.officer_id) : byNumber.get(String(a.officer_number));
+
+    // 發布與編輯時間都不重啟期限。即使公告仍在雲端快取，也要核對名冊上的最新生效日。
+    const visible = v79Announcements.filter(a => {
+      if (a.withdrawn_at || !(Date.parse(a.expires_at) > now)) return false;
+      if (!isRankNotice(a)) return true;
+      const officer = officerFor(a);
+      const date = a.kind === 'promotion' ? officer?.promotionDate : officer?.demotionDate;
+      return app.personnel.personnelDateHighlight(date, now);
+    });
     if (
       shared.offlineMode ||
       !shared.cloudReady ||
@@ -48,10 +61,9 @@ const createNotices = app => {
     );
     for (const { officer: o, type, date } of changes) {
       const key = JSON.stringify([o.id, type, date, o.rank]);
-      const matches = v79Announcements.some(a => {
-        if (a.kind !== type || Number(a.to_position) !== o.rank) return false;
-        return a.officer_id === o.id || String(a.officer_number) === o.number;
-      });
+      const matches = v79Announcements.some(
+        a => a.kind === type && Number(a.to_position) === o.rank && officerFor(a) === o
+      );
       if (matches) cloudRankEvents.add(key);
       if (cloudRankEvents.has(key)) continue;
       const from = app.personnel.normalizeRankHighlight(o)?.originalRank;
@@ -72,12 +84,20 @@ const createNotices = app => {
   let v79NoticeBusy = false;
   let v79NoticeError = '';
   let v79NoticeLoaded = false;
+  let midnightTimer;
 
   function renderV79Notices() {
+    clearTimeout(midnightTimer);
     const el = $('v79AutoNotices');
     if (!el) return;
     const rankLabel = x => (String(x).startsWith('former:') ? '離職' : ranks[Number(x)]?.[0] || '未知職位');
-    const visible = mergedPersonnelNotices();
+    const now = Date.now();
+    const visible = mergedPersonnelNotices(now);
+    // 名冊日期精確到日，跨台灣午夜時立即重算，不等下一次雲端輪詢。
+    if (visible.some(isRankNotice)) {
+      const today = Date.parse(app.personnel.todayDate(now) + 'T00:00:00+08:00');
+      midnightTimer = setTimeout(renderV79Notices, today + 86400000 - now);
+    }
     el.innerHTML = v79NoticeError
       ? `<p class="sub">${esc(v79NoticeError)}</p>`
       : !v79NoticeLoaded

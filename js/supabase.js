@@ -1,4 +1,4 @@
-/* TCPD-V7.31 */
+/* TCPD-V7.32 */
 'use strict';
 
 // 帳戶登入、雲端同步及即時連線
@@ -319,6 +319,7 @@ const createSupabase = app => {
       }
       app.offline.savePublicCache();
       cloudStatus('CLOUD ONLINE / 雲端同步正常');
+      if (shared.active === 'officers' && !shared.profileId) app.notices.renderV79Notices();
       if (['history', 'archives'].includes(shared.active)) app.navigation.render();
       notify('已成功儲存至雲端');
     } catch (e) {
