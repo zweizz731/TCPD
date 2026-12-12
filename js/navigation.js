@@ -1,4 +1,4 @@
-/* TCPD-V7.42 */
+/* TCPD-V7.43 */
 'use strict';
 
 // 頁面切換、導覽與共用對話框
@@ -61,7 +61,7 @@ const createNavigation = app => {
     former: ['02 / FORMER PERSONNEL', '離職／革職名冊', '獨立歷史人事檔案 · 保留原有資料及離職日期', ''],
     officers: [
       '01 / PERSONNEL RECORDS',
-      'Time City Police Department / 時間警察局',
+      '時間警察局',
       '警員人事檔案 · 職位、聯絡資訊、獎懲及在職日數',
       '＋ 新增警員',
     ],
@@ -88,6 +88,11 @@ const createNavigation = app => {
     settings: ['10 / DATA ARCHIVE', '資料管理', '雲端儲存 · 備份及資料還原', ''],
   };
 
+  function setMenu(open) {
+    $('menuToggle').setAttribute('aria-expanded', String(open));
+    $('siteMenu').classList.toggle('menu-open', open);
+  }
+
   function setTab(tab) {
     if (tab === 'history' && !can('history')) return;
     if (
@@ -110,6 +115,11 @@ const createNavigation = app => {
     shared.active = tab;
     shared.query = shared.rankFilter = shared.deptFilter = shared.personnelFilter = '';
     render();
+    if ($('menuToggle').offsetWidth) {
+      setMenu(false);
+      $('pageTitle').focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
   }
 
   function render() {
@@ -134,12 +144,19 @@ const createNavigation = app => {
     $('accessMode').textContent = app.permissions.currentRoleName();
     $('sectionCode').textContent = p[0];
     $('pageTitle').textContent = p[1];
+    if (shared.active === 'officers') {
+      const prefix = document.createElement('span');
+      prefix.className = 'department-prefix';
+      prefix.textContent = 'Time City Police Department / ';
+      $('pageTitle').prepend(prefix);
+    }
     $('pageSub').textContent = shared.active === 'settings' && !fullAdmin() ? '雲端儲存 · 備份匯出' : p[2];
     $('mainAction').hidden = !shared.isAdmin || !app.permissions.canPage() || !p[3];
     $('mainAction').textContent = p[3];
-    document.querySelectorAll('[data-tab]').forEach(b => {
-      b.classList.toggle('active', b.dataset.tab === shared.active);
-      if (b.dataset.tab === shared.active) b.setAttribute('aria-current', 'page');
+    document.querySelectorAll('[data-tab], [data-shortcut]').forEach(b => {
+      const active = (b.dataset.tab || b.dataset.shortcut) === shared.active;
+      b.classList.toggle('active', active);
+      if (active) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
     metrics();
@@ -260,6 +277,28 @@ const createNavigation = app => {
   function bindEvents() {
     clock();
     setInterval(clock, 1000);
+    const toggle = $('menuToggle');
+    const sidebar = toggle.closest('.sidebar');
+    const menuOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+    $('pageTitle').tabIndex = -1;
+    toggle.onclick = () => setMenu(!menuOpen());
+    sidebar.querySelectorAll('[data-shortcut]').forEach(b => {
+      b.onclick = () => setTab(b.dataset.shortcut);
+    });
+    const dismiss = e => {
+      if (menuOpen() && !sidebar.contains(e.target)) setMenu(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && menuOpen()) {
+        setMenu(false);
+        toggle.focus();
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (menuOpen() && !toggle.offsetWidth) setMenu(false);
+    });
   }
 
   return Object.freeze({

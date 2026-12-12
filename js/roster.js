@@ -1,4 +1,4 @@
-/* TCPD-V7.42 */
+/* TCPD-V7.43 */
 'use strict';
 
 // 警員名冊、篩選、快速編輯及人事異動
@@ -77,6 +77,55 @@ const createRoster = app => {
   };
 
   let rosterMode = 'all';
+  let phoneLayout = 'cards';
+
+  // 在同一份名冊上切換版面，保留搜尋結果、顏色與原本的編輯事件。
+  function phoneTools() {
+    const panel = $('officerRows').closest('.panel');
+    panel.classList.add('roster-panel');
+    const heading = panel.querySelector('.panel-head');
+    heading.insertAdjacentHTML('beforeend', '<button type="button" class="roster-jump">搜尋警員 ↓</button>');
+    heading.querySelector('.roster-jump').onclick = () => {
+      $('search').focus({ preventScroll: true });
+      $('search').closest('.toolbar').scrollIntoView({ block: 'start' });
+    };
+    panel.querySelector('.toolbar').insertAdjacentHTML('afterend', `
+      <div class="mobile-roster" role="group" aria-label="名冊版面">
+        <button type="button" data-layout="cards">卡片</button>
+        <button type="button" data-layout="table">表格</button>
+        ${shared.isAdmin ? '<button type="button" class="guide-toggle" aria-expanded="false">操作與色標</button>' : ''}
+      </div>`);
+    const choices = panel.querySelectorAll('button[data-layout]');
+    const selectLayout = layout => {
+      phoneLayout = panel.dataset.layout = layout;
+      choices.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layout === layout)));
+    };
+    choices.forEach(b => b.onclick = () => selectLayout(b.dataset.layout));
+    selectLayout(phoneLayout);
+    const guide = panel.querySelector('.guide-toggle');
+    if (guide) guide.onclick = () => {
+      guide.setAttribute('aria-expanded', String(panel.classList.toggle('show-guide')));
+    };
+  }
+
+  function prepareCards(table, previous) {
+    const labels = [...table.tHead.rows[0].cells].map(cell => cell.textContent);
+    const openByDefault = shared.active === 'officers' && rosterMode !== 'all';
+    for (const row of table.tBodies[0].rows) {
+      if (!row.hasAttribute('data-officer-id')) continue;
+      const expanded = previous.get(row.dataset.officerId) ?? openByDefault;
+      row.classList.toggle('card-open', expanded);
+      for (const cell of row.cells) {
+        cell.dataset.label = labels[cell.cellIndex];
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'card-toggle';
+      button.setAttribute('aria-label', row.querySelector('.officer-link').textContent + ' 的名冊欄位');
+      button.setAttribute('aria-expanded', String(expanded));
+      row.cells[2].append(button);
+    }
+  }
 
   // V7.19：人事分類依登入身分開放，與警員編輯權限及名冊欄位檢視分開。
   shared.personnelFilter = '';
@@ -173,6 +222,7 @@ const createRoster = app => {
     const d = [...shared.data.departments].sort(deptSort);
     $('view').innerHTML =
       `<div class="panel"><div class="panel-head"><div><div class="eyebrow">${shared.active === 'former' ? 'ARCHIVE FILE / 07' : 'MASTER FILE / 01'}</div><h2>${shared.active === 'former' ? '離職／革職人員名冊' : '在職警員名冊'}</h2></div><span class="sortnote">↓ 警察階級　↑ 警編</span></div><div class="toolbar"><input id="search" aria-label="搜尋警員" placeholder="搜尋姓名、警編、職位、部門或聯絡資訊…" value="${esc(shared.query)}"><select id="rankFilter" aria-label="篩選階級"><option value="">全部階級</option>${ranks.map((r, i) => `<option value="${i}" ${shared.rankFilter === String(i) ? 'selected' : ''}>${esc(r[0])}</option>`).join('')}</select><select id="deptFilter" aria-label="篩選部門"><option value="">全部部門</option><option value="none" ${shared.deptFilter === 'none' ? 'selected' : ''}>無部門資格</option>${d.map(x => `<option value="${esc(x.id)}" ${shared.deptFilter === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div><div class="roster-scroll-note">點擊警員姓名查看個人檔案。拖動下方橫向滑桿可查看右側欄位；名冊內上下捲動時，表頭及左側姓名、警編保持固定。${shared.active === 'officers' ? '　部門資格：綠框＝實際任職，金框＝預設資格；日期：綠字＝升職，紅字＝降職。<div class="rank-highlight-legend"><span><i></i>金底＝近期升職</span><span><i class="demotion-swatch"></i>紅底＝近期降職</span><span><i class="new-officer-swatch"></i>藍底＝近期入職</span><span><i class="promotion-mature-swatch"></i>綠底＝最近一次升職已滿 7 天</span><span>升降職高亮自登記日期的台灣時間 00:00 起算 48 小時；以最近事件為準。期限內恢復原職位會還原原升降職日期。新入職藍底自入職日期的台灣時間 00:00 起算 48 小時。最近一次升降職為升職且已滿 7 天時持續綠底，下一次升職、降職或離職時取消；降職後不恢復綠底，直到再次升職滿 7 天。近期升降職、新入職優先顯示。日期未知不顯示。</span></div>' : '<div class="rank-highlight-legend"><span><i class="demotion-swatch"></i>紅底＝近期離職／革職（自離職日期台灣時間 00:00 起算 48 小時；日期未知不顯示）</span></div>'}</div>${shared.active === 'officers' && shared.isAdmin ? '<p class="sub inline-rank-note">點擊欄位旁的 ✎ 可個別編輯並儲存。選擇職位後會即時更新升降職日期。切換欄位或檢視前請先儲存。</p>' : ''}${shared.isAdmin ? duplicateReport() : ''}${shared.active === 'officers' ? rosterModeBar() : ''}${personnelFilterBar()}<div id="officerRows"></div><div class="panel-foot"><span id="recordCount" hidden></span><span>職位優先、警編次之</span></div></div>`;
+    phoneTools();
     $('search').addEventListener('input', e => {
       shared.query = e.target.value;
       renderOfficerRows();
@@ -324,6 +374,10 @@ const createRoster = app => {
       return;
     }
     node.classList.add('is-editing');
+    // 從表格開始編輯後再轉直向，編輯中的欄位仍須可見。
+    const row = node.closest('tr');
+    row.classList.add('card-open');
+    row.querySelector('.card-toggle').setAttribute('aria-expanded', 'true');
     node.innerHTML = `<form class="quick-form"><div class="quick-fields">${body}</div><div class="quick-error" role="alert" hidden></div><div class="quick-buttons"><button type="submit" class="primary">儲存</button><button type="button" data-quick-cancel>取消</button></div></form>`;
     const form = node.querySelector('form'),
       error = node.querySelector('.quick-error');
@@ -487,6 +541,12 @@ const createRoster = app => {
         shared.active === 'officers' && oldWrap?.querySelector('table')?.dataset.rosterMode !== rosterMode,
       oldScroll = modeChanged ? 0 : oldWrap?.scrollLeft || 0,
       oldTop = modeChanged ? 0 : oldWrap?.scrollTop || 0;
+    const previous = new Map();
+    if (oldWrap && !modeChanged) {
+      oldWrap.querySelectorAll('tr[data-officer-id]').forEach(row => {
+        previous.set(row.dataset.officerId, row.classList.contains('card-open'));
+      });
+    }
     const widths = [
       130,
       100,
@@ -516,6 +576,7 @@ const createRoster = app => {
     const wrap = $('officerRows').querySelector('.table-wrap'),
       pan = $('rosterPan');
     applyRosterMode(wrap.querySelector('table'), widths);
+    prepareCards(wrap.querySelector('table'), previous);
     if (shared.active === 'officers')
       $('rosterVisibleCount').textContent = `${list.length} ／ ${roster.length} 人`;
     wrap.scrollLeft = oldScroll;
@@ -753,6 +814,16 @@ const createRoster = app => {
   };
 
   function bindEvents() {
+    $('view').addEventListener('click', e => {
+      const toggle = e.target.closest('.card-toggle');
+      if (!toggle) return;
+      const row = toggle.closest('tr');
+      if (row.querySelector('.is-editing')) {
+        notify('請先儲存或取消正在編輯的欄位。');
+        return;
+      }
+      toggle.setAttribute('aria-expanded', String(row.classList.toggle('card-open')));
+    });
     $('view').addEventListener('click', e => {
       const button = e.target.closest('[data-personnel-filter]');
       if (
