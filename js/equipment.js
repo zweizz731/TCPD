@@ -1,4 +1,4 @@
-/* TCPD-V7.35 */
+/* TCPD-V7.36 */
 'use strict';
 
 // 裝備清單、分類與資格表
@@ -77,18 +77,24 @@ const createEquipment = app => {
 
   shared.equipmentFilter = 'all';
 
-  const equipmentCategories = () =>
-    defaultEquipmentCategories.concat(shared.data.equipmentCategories ?? []);
+  // 預設分類沿用固定 ID，改名時只在原有類別清單記錄新名稱，保留原順序與物品歸屬。
+  function equipmentCategories(stored = shared.data.equipmentCategories ?? []) {
+    const categories = new Map(defaultEquipmentCategories.map(c => [c.id, c]));
+    for (const c of stored) categories.set(c.id, c);
+    return [...categories.values()];
+  }
+
+  const issueCategoryName = () => equipmentCategories().find(c => c.id === 'weapon').name;
 
   const equipmentNameKey = v => v.normalize('NFKC').trim().toLowerCase();
 
-  const customEquipmentId = id => typeof id === 'string' && /^eq-[a-z0-9-]{1,90}$/i.test(id);
+  const validCategoryId = id =>
+    defaultEquipmentCategories.some(c => c.id === id) ||
+    (typeof id === 'string' && /^eq-[a-z0-9-]{1,90}$/i.test(id));
 
   function equipmentCategory(item) {
     const key = item?.category;
-    return defaultEquipmentCategories.some(c => c.id === key) || customEquipmentId(key)
-      ? key
-      : inferEquipmentCategory(item?.name);
+    return validCategoryId(key) ? key : inferEquipmentCategory(item?.name);
   }
 
   function defaultItemCategory(item) {
@@ -115,17 +121,21 @@ const createEquipment = app => {
 
   function validateEquipmentCategories(list) {
     if (!Array.isArray(list)) throw Error('裝備類別格式無效。');
-    const ids = new Set(),
-      names = new Set(['全部', ...defaultEquipmentCategories.map(c => c.name)].map(equipmentNameKey));
-    return list.map(c => {
-      const name = typeof c?.name === 'string' ? c.name.trim() : '',
-        key = equipmentNameKey(name);
-      if (!customEquipmentId(c?.id) || ids.has(c.id) || !key || name.length > 24 || names.has(key))
+    const ids = new Set();
+    const stored = list.map(c => {
+      const name = typeof c?.name === 'string' ? c.name.trim() : '';
+      if (!validCategoryId(c?.id) || ids.has(c.id) || !name || name.length > 24)
         throw Error('裝備類別無效或重複，請使用 1 至 24 字的名稱。');
       ids.add(c.id);
-      names.add(key);
       return { id: c.id, name };
     });
+    const names = new Set(['全部']);
+    for (const c of equipmentCategories(stored)) {
+      const key = equipmentNameKey(c.name);
+      if (!key || names.has(key)) throw Error('裝備類別名稱無效或重複。');
+      names.add(key);
+    }
+    return stored;
   }
 
   function isWeaponItem(item) {
@@ -140,8 +150,8 @@ const createEquipment = app => {
   }
 
   function validateEquipment(items, rules, categories) {
-    const custom = categories === undefined ? undefined : validateEquipmentCategories(categories);
-    const categoryIds = new Set(defaultEquipmentCategories.concat(custom ?? []).map(c => c.id));
+    const stored = categories === undefined ? undefined : validateEquipmentCategories(categories);
+    const categoryIds = new Set(equipmentCategories(stored ?? []).map(c => c.id));
     items = items ?? [];
     rules = rules ?? [];
     if (!Array.isArray(items) || !Array.isArray(rules)) throw Error('裝備資料格式無效。');
@@ -207,7 +217,7 @@ const createEquipment = app => {
     return {
       equipmentItems,
       equipmentRules,
-      ...(custom === undefined ? {} : { equipmentCategories: custom }),
+      ...(stored === undefined ? {} : { equipmentCategories: stored }),
     };
   }
 
@@ -242,7 +252,7 @@ const createEquipment = app => {
   ${editable ? `<div class="actions"><button type="button" class="small" data-action="equipment-edit-item" data-id="${esc(x.id)}" aria-label="編輯 ${esc(x.name)}">編輯</button><button type="button" class="small danger" data-action="equipment-delete-item" data-id="${esc(x.id)}" aria-label="移除 ${esc(x.name)}">移除</button></div>` : ''}</article>`;
     const empty = `<p class="record-empty">尚未新增物品。${editable ? '按「新增物品」登記第一件道具。' : ''}</p>`;
     const rename = g =>
-      editable && customEquipmentId(g.id)
+      editable
         ? `<button type="button" class="small catalog-rename" data-action="equipment-rename-category" data-id="${esc(g.id)}" aria-label="修改類別名稱 ${esc(g.name)}">修改名稱</button>`
         : '';
     return `<section class="panel" id="equipmentList"><div class="panel-head"><div><div class="eyebrow">ITEM REGISTER / 裝備檔案</div><h2>可購買物品管理</h2></div>
@@ -276,24 +286,23 @@ const createEquipment = app => {
 
   function equipmentCategoryModal(id = null) {
     if (!can('equipment')) return;
-    const existing = shared.data.equipmentCategories?.find(c => c.id === id);
+    const existing = equipmentCategories().find(c => c.id === id);
     if (id !== null && !existing) return;
     const epoch = shared.accessEpoch;
     openModal('ITEM CATEGORY / 裝備分類', existing ? '修改類別名稱' : '新增類別', categoryNameField(), () => {
       if (!can('equipment') || epoch !== shared.accessEpoch) return;
       const category = readCategory(id);
       if (!category) return;
-      if (existing) {
-        if (!shared.data.equipmentCategories?.includes(existing)) return fieldError('類別已更新，請重新開啟。');
-        if (category.name === existing.name) return $('modal').close();
-        existing.name = category.name;
-        commit('已修改類別名稱');
-        return;
-      }
+      if (existing && existing !== equipmentCategories().find(c => c.id === id))
+        return fieldError('類別已更新，請重新開啟。');
+      if (category.name === existing?.name) return $('modal').close();
       shared.data = withEquipmentCategories(shared.data);
-      shared.data.equipmentCategories.push(category);
-      shared.equipmentFilter = category.id;
-      commit('已新增類別');
+      const stored = shared.data.equipmentCategories;
+      const index = stored.findIndex(c => c.id === category.id);
+      if (index < 0) stored.push(category);
+      else stored[index] = category;
+      if (!existing) shared.equipmentFilter = category.id;
+      commit(existing ? '已修改類別名稱' : '已新增類別');
     });
     if (existing) {
       $('equipmentCategoryName').value = existing.name;
@@ -439,6 +448,7 @@ const createEquipment = app => {
   return Object.freeze({
     seedEquipment,
     equipmentCategory,
+    issueCategoryName,
     defaultItemCategory,
     withEquipmentCategories,
     isWeaponItem,

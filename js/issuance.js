@@ -1,4 +1,4 @@
-/* TCPD-V7.35 */
+/* TCPD-V7.36 */
 'use strict';
 
 // 領用表及人員勾選
@@ -55,6 +55,7 @@ const createIssuance = app => {
   }
 
   function renderIssues() {
+    const category = esc(app.equipment.issueCategoryName());
     const records = shared.data.equipmentIssues.filter(app.equipment.isWeaponIssue);
     const issuedCount = records.reduce(
       (n, r) => n + shared.data.officers.filter(o => r.officerIds.includes(o.id) && issueVisible(o)).length,
@@ -74,11 +75,11 @@ const createIssuance = app => {
               .join('')
           : empty(
               '尚未建立領用表',
-              '僅武器類可建立領用名冊，僅顯示已勾選的人員。',
+              `僅「${category}」可建立領用名冊，僅顯示已勾選的人員。`,
               shared.isAdmin ? 'issue-add' : null,
               '＋ 新增領用表'
             )
-      }</div><div class="panel-foot"><span>TCPD / RP EQUIPMENT ISSUE</span><span>武器類限定 · 警督（含）以下在職警員 · 依職位及警編排列</span></div></section>`;
+      }</div><div class="panel-foot"><span>TCPD / RP EQUIPMENT ISSUE</span><span>${category}限定 · 警督（含）以下在職警員 · 依職位及警編排列</span></div></section>`;
   }
 
   function issueSearchText(value) {
@@ -157,13 +158,14 @@ const createIssuance = app => {
     const epoch = shared.accessEpoch,
       r = shared.data.equipmentIssues.find(x => x.id === id);
     if (id && (!r || !app.equipment.isWeaponIssue(r))) return;
+    const category = app.equipment.issueCategoryName();
     const used = new Set(shared.data.equipmentIssues.filter(x => x.id !== id).map(x => x.itemId));
     const items = shared.data.equipmentItems.filter(x => app.equipment.isWeaponItem(x) && !used.has(x.id));
     if (!r && !items.length) {
       openModal(
         'ISSUE / RECORD ENTRY',
         '新增領用表',
-        '<p>沒有可新增的武器類裝備。請先至警用裝備清單新增或分類物品，或編輯現有領用表。</p>',
+        `<p>「${esc(category)}」沒有可新增的裝備。請先至警用裝備清單新增或分類物品，或編輯現有領用表。</p>`,
         () => $('modal').close(),
         '關閉'
       );
@@ -186,7 +188,7 @@ const createIssuance = app => {
     openModal(
       'ISSUE / RECORD ENTRY',
       r ? '編輯領用表' : '新增領用表',
-      `<label class="field">領用裝備（僅武器類）<select id="issueItem" required>${missing ? `<option value="${esc(r.itemId)}" selected>${esc(r.itemName)}（原裝備已移除）</option>` : ''}${items.map(x => `<option value="${esc(x.id)}" ${x.id === current ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label><div class="issue-item-preview" id="issuePreview"></div>
+      `<label class="field">領用裝備（僅「${esc(category)}」）<select id="issueItem" required>${missing ? `<option value="${esc(r.itemId)}" selected>${esc(r.itemName)}（原裝備已移除）</option>` : ''}${items.map(x => `<option value="${esc(x.id)}" ${x.id === current ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label><div class="issue-item-preview" id="issuePreview"></div>
  <div class="split"><label for="issueSearch"><strong>搜尋領用警員</strong></label><span class="issue-count" id="issueSelectedCount" aria-live="polite"></span></div>
  <div class="issue-searchbar">
   <input id="issueSearch" placeholder="警員姓名、英文簡稱或警編" autocomplete="off" aria-controls="issuePicker">
@@ -213,7 +215,7 @@ const createIssuance = app => {
             ? !app.equipment.isWeaponItem(item)
             : !r || r.itemId !== itemId || !app.equipment.isWeaponIssue(r)
         )
-          return fieldError('請選擇武器類裝備。');
+          return fieldError(`請選擇「${category}」的裝備。`);
         if (shared.data.equipmentIssues.some(x => x.id !== id && x.itemId === itemId))
           return fieldError('此裝備已建立領用表。');
         const officerIds = [...$('issuePicker').querySelectorAll('[data-issue-officer]:checked')]
