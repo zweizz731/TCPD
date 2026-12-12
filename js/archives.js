@@ -1,4 +1,4 @@
-/* TCPD-V7.38 */
+/* TCPD-V7.39 */
 'use strict';
 
 // 歷史資料比對、備份及還原
@@ -178,16 +178,6 @@ const createArchives = app => {
       throw Error('請確認登入狀態並完成雲端同步。');
   }
 
-  function safeArchiveValue(v) {
-    if (v === undefined) return '（不存在）';
-    return JSON.stringify(
-      v,
-      (k, x) =>
-        typeof x === 'string' && x.startsWith('data:image/') ? '[內嵌圖片 ' + x.length + ' 字元]' : x,
-      2
-    );
-  }
-
   function archiveLabel(k) {
     return ARCHIVE_LABELS[k] || k;
   }
@@ -274,6 +264,38 @@ const createArchives = app => {
       } else add(section, null, null, b, a, archiveLabel(section), -1);
     }
     return changes;
+  }
+
+  // 只精簡畫面上的比對結果，匯出和還原仍使用原始差異。
+  function shortValue(change, value) {
+    if (value == null || value === '') return '未填';
+    if (typeof value === 'object') return null;
+    if (typeof value === 'boolean') {
+      if (change.field === 'former') return value ? '離職' : '在職';
+      return value ? '是' : '否';
+    }
+    const text = String(value);
+    if (change.section === 'officers' && change.field === 'rank' && /^\d{1,2}$/.test(text))
+      return app.seeds.ranks[value]?.[0] ?? text;
+    return text.length > 40 || /[\r\n]|^(?:data:|@tcpd-)/i.test(text) ? null : text;
+  }
+
+  function historyChange(c, index) {
+    const field = c.field === '@order' ? '' : FIELD_LABELS[c.field] || c.field;
+    const section = archiveLabel(c.section);
+    let label = c.label === section ? '' : c.label;
+    if (c.section === 'officers' && c.field === 'number') label = label.replace(/^\d+ · /, '');
+    const location = [section, label, field].filter(Boolean).map(esc).join(' · ');
+    let values = '';
+    if (!['rules', 'entry', 'duties', 'image', 'images', 'uniformData'].includes(c.field)) {
+      const before = shortValue(c, c.before), after = shortValue(c, c.after);
+      if (before !== null && after !== null && before !== after)
+        values = `<span class="history-values"><span>${esc(before)}</span> <b>→</b> <strong>${esc(after)}</strong></span>`;
+    }
+    const restore = can('single_restore')
+      ? `<button class="small" data-v7="history-single" data-id="${index}">還原此項</button>`
+      : '';
+    return `<li class="v7-change"><span class="history-location"><b>${esc(c.action)}</b> ${location}</span>${values}${restore}</li>`;
   }
 
   function revertOne(state, c) {
@@ -372,13 +394,13 @@ const createArchives = app => {
     }
     const f = archiveFilters;
     $('view').innerHTML =
-      `<section class="panel"><div class="panel-head"><div><div class="eyebrow">AUDIT TRAIL / 90 DAYS</div><h2>歷史更動紀錄</h2><p class="sub">自 V7.0 啟用後的每次成功資料變更；時間為台灣時間。</p></div></div><div class="settings"><form id="historyFilter" class="v7-filters"><label>搜尋警編、姓名或內容<input name="keyword" value="${esc(f.keyword)}" placeholder="關鍵字" maxlength="100"></label><label>功能<select name="section"><option value="">全部</option>${Object.entries(
+      `<section class="panel history-panel"><div class="panel-head"><div><div class="eyebrow">AUDIT TRAIL / 90 DAYS</div><h2>歷史更動紀錄</h2><p class="sub">自 V7.0 啟用後的每次成功資料變更；時間為台灣時間。</p></div></div><div class="settings"><form id="historyFilter" class="v7-filters"><label>搜尋警編、姓名或內容<input name="keyword" value="${esc(f.keyword)}" placeholder="關鍵字" maxlength="100"></label><label>功能<select name="section"><option value="">全部</option>${Object.entries(
         ARCHIVE_LABELS
       )
         .map(([k, v]) => `<option value="${k}" ${f.section === k ? 'selected' : ''}>${esc(v)}</option>`)
         .join(
           ''
-        )}</select></label><label>操作<select name="action"><option value="">全部</option>${['edit', 'import', 'restore', 'single_restore', 'reset', 'offline_recovery'].map(k => `<option value="${k}" ${f.action === k ? 'selected' : ''}>${archiveAction(k)}</option>`).join('')}</select></label><label>開始日期<input type="date" name="from" value="${esc(f.from)}"></label><label>結束日期<input type="date" name="to" value="${esc(f.to)}"></label><button type="submit" class="primary">搜尋</button></form><div class="v7-buttons"><button data-v7="history-reload">重新讀取</button>${can('history_export') ? `<button data-v7="history-json">匯出查詢結果 JSON</button><button data-v7="history-csv">匯出查詢結果 CSV</button>` : ''}</div><div id="historyList" class="sub">讀取歷史紀錄中…</div><div id="historyDetail"></div></div></section>`;
+        )}</select></label><label>操作<select name="action"><option value="">全部</option>${['edit', 'import', 'restore', 'single_restore', 'reset', 'offline_recovery'].map(k => `<option value="${k}" ${f.action === k ? 'selected' : ''}>${archiveAction(k)}</option>`).join('')}</select></label><label>開始日期<input type="date" name="from" value="${esc(f.from)}"></label><label>結束日期<input type="date" name="to" value="${esc(f.to)}"></label><button type="submit" class="primary">搜尋</button></form><div class="v7-buttons"><button data-v7="history-reload">重新讀取</button>${can('history_export') ? `<button data-v7="history-json">匯出查詢結果 JSON</button><button data-v7="history-csv">匯出查詢結果 CSV</button>` : ''}<span id="historyExportStatus" role="status"></span></div><div id="historyList" class="sub">讀取歷史紀錄中…</div></div></section>`;
     $('historyFilter').onsubmit = e => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
@@ -386,7 +408,6 @@ const createArchives = app => {
       archiveFilters = f;
       shared.historyCursor = null;
       shared.historyTrail = [];
-      shared.selectedHistory = null;
       void loadHistory();
     };
     void loadHistory();
@@ -413,33 +434,80 @@ const createArchives = app => {
     if (!shared.isAdmin || shared.active !== 'history' || shared.offlineMode) return;
     const seq = ++shared.archiveRequest,
       epoch = shared.accessEpoch;
+    closeHistoryDetail();
+    $('historyList').textContent = '讀取歷史紀錄中…';
     try {
       const rows = await archiveRPC('history', historyArgs());
       if (!archiveGuard(epoch, 'history') || seq !== shared.archiveRequest) return;
       const html = rows
         .map(
           r =>
-            `<tr><td>${archiveTime(r.created_at)}</td><td>${r.revision}</td><td>${esc(archiveAction(r.action))}</td><td>${esc(r.sections.map(archiveLabel).join('、'))}</td><td><button data-v7="history-detail" data-id="${r.revision}">比對</button>${can('restore') ? ` <button data-v7="history-restore" data-id="${r.revision}">還原至此版本</button>` : ''}</td></tr>`
+            `<tr><td>${archiveTime(r.created_at)}</td><td>${r.revision}</td><td>${esc(archiveAction(r.action))}</td><td>${esc(r.sections.map(archiveLabel).join('、'))}</td><td><button data-v7="history-detail" data-id="${r.revision}" aria-expanded="false">比對</button>${can('restore') ? ` <button data-v7="history-restore" data-id="${r.revision}">還原至此版本</button>` : ''}</td></tr>`
         )
         .join('');
       $('historyList').innerHTML =
         `<div class="table-wrap"><table><thead><tr><th>時間</th><th>版本</th><th>操作</th><th>範圍</th><th>操作</th></tr></thead><tbody>${html || '<tr><td colspan="5">尚無符合條件的紀錄。</td></tr>'}</tbody></table></div><div class="v7-buttons"><button data-v7="history-prev" ${shared.historyTrail.length ? '' : 'disabled'}>上一頁</button><button data-v7="history-next" data-id="${rows.at(-1)?.revision ?? ''}" ${rows.length === 100 ? '' : 'disabled'}>下一頁</button></div>`;
-      if ($('historyDetail')) $('historyDetail').innerHTML = '';
     } catch (e) {
       if (archiveGuard(epoch, 'history') && seq === shared.archiveRequest)
         $('historyList').textContent = '讀取失敗：' + archiveError(e);
     }
   }
 
-  async function historyDetail(rev) {
-    const epoch = shared.accessEpoch,
-      seq = ++shared.archiveRequest;
-    const raw = await archiveRPC('history_detail', { revision: Number(rev) });
-    if (!archiveGuard(epoch, 'history') || seq !== shared.archiveRequest) return;
-    shared.selectedHistory = raw;
-    shared.selectedChanges = diffHistory(raw.before, raw.after);
-    $('historyDetail').innerHTML =
-      `<div class="v7-detail"><h3>版本 ${raw.revision} · ${archiveTime(raw.created_at)}</h3><p class="sub">${shared.selectedChanges.length} 項變更。${can('single_restore') ? '單筆還原僅在目前欄位仍等於當時修改後內容時允許。' : ''}</p>${shared.selectedChanges.map((c, i) => `<details class="v7-change"><summary>${esc(c.action + ' · ' + archiveLabel(c.section) + ' · ' + c.label + (c.field ? ' · ' + (FIELD_LABELS[c.field] || c.field) : ''))}</summary><div class="v7-compare"><div><strong>修改前</strong><pre>${esc(safeArchiveValue(c.before))}</pre></div><div><strong>修改後</strong><pre>${esc(safeArchiveValue(c.after))}</pre></div></div>${can('single_restore') ? `<button data-v7="history-single" data-id="${i}">還原此項</button>` : ''}</details>`).join('') || '<p>無內容差異。</p>'}</div>`;
+  function closeHistoryDetail() {
+    const open = $('historyList')?.querySelector('[data-v7="history-detail"][aria-expanded="true"]');
+    if (open) {
+      open.textContent = '比對';
+      open.setAttribute('aria-expanded', 'false');
+      open.removeAttribute('aria-controls');
+      open.closest('tr').classList.remove('history-open');
+    }
+    $('historyDetail')?.remove();
+    shared.selectedHistory = null;
+    shared.selectedChanges = [];
+  }
+
+  async function historyDetail(button) {
+    if (!can('history') || shared.active !== 'history' || shared.offlineMode) return;
+    const row = button.closest('tr');
+    const rev = Number(button.dataset.id);
+    const epoch = shared.accessEpoch, seq = ++shared.archiveRequest;
+    const collapse = button.getAttribute('aria-expanded') === 'true';
+    const top = row.getBoundingClientRect().top;
+    closeHistoryDetail();
+    if (collapse) return;
+
+    const detail = document.createElement('tr');
+    detail.id = 'historyDetail';
+    detail.dataset.revision = String(rev);
+    const cell = detail.insertCell();
+    cell.colSpan = row.cells.length;
+    cell.setAttribute('aria-live', 'polite');
+    cell.textContent = '讀取比對內容中…';
+    button.setAttribute('aria-expanded', 'true');
+    button.setAttribute('aria-controls', detail.id);
+    button.textContent = '收合';
+    row.classList.add('history-open');
+    row.after(detail);
+    // 收合前一筆較高的內容時，讓剛點選的紀錄留在原來的位置。
+    window.scrollBy(0, row.getBoundingClientRect().top - top);
+    const active = () => detail.isConnected && archiveGuard(epoch, 'history') &&
+      can('history') && !shared.offlineMode && seq === shared.archiveRequest;
+    try {
+      const raw = await archiveRPC('history_detail', { revision: rev });
+      if (!active()) return;
+      if (Number(raw.revision) !== rev) throw Error('紀錄版本不同，請重新讀取。');
+      const changes = diffHistory(raw.before, raw.after);
+      shared.selectedHistory = raw;
+      shared.selectedChanges = changes;
+      cell.innerHTML = `<div class="v7-detail"><strong>版本 ${rev} · ${changes.length} 項變更</strong>
+        ${changes.length ? `<ul class="history-changes">${changes.map(historyChange).join('')}</ul>` : '<p>無內容差異。</p>'}</div>`;
+    } catch (err) {
+      if (!active()) return;
+      cell.textContent = '比對失敗，請收合後再試。' + archiveError(err);
+    }
+    const bounds = row.getBoundingClientRect();
+    if (bounds.top >= 0 && bounds.bottom <= window.innerHeight)
+      detail.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   function renderArchives() {
@@ -524,7 +592,7 @@ const createArchives = app => {
         all.push({ ...row, changes: diffHistory(d.before, d.after) });
       }
       if (!fullAdmin() || !archiveGuard(epoch, 'history')) throw Error('已取消匯出。');
-      $('historyDetail').textContent = '已讀取 ' + all.length + ' 筆紀錄…';
+      $('historyExportStatus').textContent = '已讀取 ' + all.length + ' 筆紀錄…';
       if (rows.length < 100) break;
       cursor = rows.at(-1).revision;
     } while (true);
@@ -694,6 +762,7 @@ const createArchives = app => {
           !['history-reload', 'history-next', 'history-prev', 'history-detail'].includes(a))
       )
         return;
+      if (a === 'history-detail') return historyDetail(b);
       const epoch = shared.accessEpoch;
       archiveBusy = true;
       try {
@@ -711,9 +780,6 @@ const createArchives = app => {
           case 'history-prev':
             shared.historyCursor = shared.historyTrail.pop() ?? null;
             await loadHistory();
-            break;
-          case 'history-detail':
-            await historyDetail(id);
             break;
           case 'history-json':
             if (!can('history_export')) throw Error('無法匯出，請確認登入狀態。');
@@ -738,7 +804,9 @@ const createArchives = app => {
           case 'history-single': {
             app.permissions.permissionGuard('single_restore');
             const c = shared.selectedChanges[Number(id)];
-            if (!c || !shared.selectedHistory) throw Error('請重新讀取歷史明細。');
+            if (!c || !shared.selectedHistory ||
+                b.closest('#historyDetail')?.dataset.revision !== String(shared.selectedHistory.revision))
+              throw Error('請重新讀取歷史明細。');
             const candidate = revertOne(JSON.parse(app.images.encodeLocalData(shared.data)), c);
             archiveConfirmWrite(
               archiveValidated(candidate),
@@ -802,6 +870,8 @@ const createArchives = app => {
       } catch (err) {
         notify(archiveError(err));
       } finally {
+        if ((a === 'history-json' || a === 'history-csv') && $('historyExportStatus'))
+          $('historyExportStatus').textContent = '';
         archiveBusy = false;
       }
     });
