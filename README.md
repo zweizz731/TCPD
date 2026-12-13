@@ -13,7 +13,7 @@
 | 名冊、搜尋、個人檔案、日期與異動 | `js/roster.js`、`js/profile.js`、`js/personnel.js` |
 | 部門和警服 | `js/departments.js`、`js/uniforms.js` |
 | 裝備清單、領用表、車輛及共用編輯視窗 | `js/equipment.js`、`js/issuance.js`、`js/vehicles.js`、`js/catalog.js` |
-| 行動報名、備選、名單順序、出席確認及同步 | `js/signups.js`、`js/supabase.js` |
+| 行動報名、截止時間、備選、名單順序、出席確認及同步 | `js/signups.js`、`js/supabase.js` |
 | 手動公告、名冊跑馬燈、人事異動公告、Discord 晉升公告 | `js/announcements.js`、`js/ticker.js`、`js/notices.js`、`js/promotions.js` |
 | 警用文件及獨立罰金計算器 | `js/documents.js`、`js/fines.js` |
 | 搶案規則、案件響應優先級及共通規則 | `js/robbery.js` |
@@ -32,7 +32,11 @@
 
 行動報名可由 `#signups` 直接開啟，集合時間採臺灣時間。`tcpd_signups` 依 PostgreSQL 收到請求的時間排序，同場較早的請求完成後才鎖定名單、核對在職警編及分配順位。送達時間精確到微秒，完全相同時用資料庫連線的程序編號決定先後。只有最後一席可讓同一毫秒送達的人並列。管理編輯附帶版本，避免蓋掉新報名。
 
-V7.47 的 `attendance` 操作依行動、警員識別碼及報名時間核對單筆報名，勾選時將 `present` 設為真，再按一次即可取消。調整順位保留勾選，換人或移除後重新報名則重新點名。已出席人數包含正取及備選。身分切換時重新讀取名單，公開查詢與公開報名回應不包含 `present`。
+V7.48 的報名截止時間採臺灣時間，使用 24 小時制。新增行動時預設與集合時間相同，手動修改後可獨立調整。按「不設截止」或清空截止日期即可取消期限。既有行動預設不限時。到達截止時間時會收起報名欄，已報名者仍可點名。延長截止時間後，有空位的場次會重新開放報名。
+
+部署 V7.48 前須先新增 `tcpd_private.signup_events.deadline` 並更新報名函式。只有資料庫在截止時間前收到的報名才會受理。舊版編輯請求未傳 `deadline` 時保留原值，明確傳入 `null` 才解除截止。網頁依回應的 `serverMs` 與 `deadlineMs` 自動切換狀態。
+
+`attendance` 操作依行動、警員識別碼及報名時間核對單筆報名，勾選時將 `present` 設為真，再按一次即可取消。調整順位保留勾選，換人或移除後重新報名則重新點名。已出席人數包含正取及備選。身分切換時重新讀取名單，公開查詢與公開報名回應不包含 `present`。
 
 部署前須先更新資料庫報名函式，確認 PostgreSQL 的 `track_activities` 已開啟，並由函式擁有者讀取同一資料庫的請求狀態。前端等到伺服器確認才顯示順位。即時通知只傳 `tcpd_signup_signal` 的版號，收到後才讀取名單。報名資料不寫入人事資料或其備份。
 

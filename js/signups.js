@@ -1,4 +1,4 @@
-/* TCPD-V7.47 */
+/* TCPD-V7.48 */
 'use strict';
 
 // 行動報名獨立同步，不透過整份名冊的儲存佇列。
@@ -17,6 +17,9 @@ const createSignups = app => {
   const badgeAttrs = 'inputmode="numeric" required maxlength="3" pattern="[1-9][0-9]{2}" title="請輸入 100 至 999 的警編" autocomplete="off"';
   let revision = -1, events = [], reading = false, readAgain = false;
   let accessEpoch = shared.accessEpoch;
+  let serverOffset, deadlineTimer;
+  const serverNow = () => serverOffset === undefined ? Date.now() : performance.now() + serverOffset;
+  const expired = (event, now) => event.deadlineMs != null && now >= event.deadlineMs;
   const pending = new Set();
   const attendancePending = new Map();
   const entryKey = (id, p) => `${id}/${p.id}/${p.ms}`;
@@ -31,12 +34,14 @@ const createSignups = app => {
 
   function apply(data) {
     if (data.revision < revision) return;
+    // 以伺服器回傳的時間校正畫面，避免裝置時鐘或時區不同。
+    if (Number.isFinite(data.serverMs)) serverOffset = data.serverMs - performance.now();
     if (active() && $('signupWarning')) $('signupWarning').hidden = true;
     if (data.events && data.revision > revision) {
       revision = data.revision;
       events = data.events;
-      if (active()) draw();
-    }
+    } else if (!events.some(event => event.deadlineMs != null)) return;
+    if (active()) draw();
   }
 
   async function refresh() {
@@ -123,22 +128,29 @@ const createSignups = app => {
       <tbody>${rows}</tbody></table>`;
   }
 
-  function details(event) {
+  function displayTime(value) {
+    if (!value) return '未設截止';
+    const [day, time] = value.split('T');
+    return `${esc(day.replaceAll('-', '/'))} <b>${esc(time)}</b>`;
+  }
+
+  function details(event, closed) {
     const n = event.entries.length, cap = capacity(event);
     const openings = cap - n, main = Math.min(event.slots, n);
-    const label = openings <= 0
-      ? (pending.has(event.id) ? '確認順位中' : '報名已滿')
+    const unavailable = closed || openings <= 0;
+    const label = unavailable && pending.has(event.id) ? '確認順位中'
+      : closed ? '報名已截止' : openings <= 0 ? '報名已滿'
       : n < event.slots ? '正取剩 ' + (event.slots - n) + ' 人' : '備選剩 ' + openings + ' 人';
-    const [day, time] = event.meeting.split('T');
     return `<header class="panel-head">
       <h2>${esc(event.title)}</h2>
-      <span class="signup-remaining ${openings <= 0 ? 'full' : ''}">${label}</span>
+      <span class="signup-remaining ${unavailable ? 'full' : ''}">${label}</span>
       ${canManage() && n ? `<span class="signup-present">已出席 ${event.entries.filter(p => p.present).length} / ${n} 人</span>` : ''}
       ${canManage() ? '<div class="actions"><button class="small" data-signup-edit>編輯</button><button class="small danger" data-signup-delete>刪除</button></div>' : ''}
       </header>
       <dl class="signup-details">
-        <div><dt>集合時間（臺灣）</dt><dd>${esc(day.replaceAll('-', '/'))} <b>${esc(time)}</b></dd></div>
-        <div><dt>集合地點</dt><dd>${esc(event.place)}</dd></div>
+        <div><dt>集合時間（臺灣）</dt><dd>${displayTime(event.meeting)}</dd></div>
+        <div><dt>報名截止（臺灣）</dt><dd>${displayTime(event.deadline)}</dd></div>
+        <div class="signup-place"><dt>集合地點</dt><dd>${esc(event.place)}</dd></div>
         <div><dt>預計人數</dt><dd><b>${main}</b> / ${event.slots} 人</dd></div>
         <div><dt>預留備選</dt><dd><b>${Math.min(n - main, event.reserve)}</b> / ${event.reserve} 人</dd></div>
       </dl>`;
@@ -162,6 +174,7 @@ const createSignups = app => {
 
   // 只更新有變動的場次，保留正在輸入的警編、焦點及手機鍵盤。
   function draw() {
+    if (deadlineTimer !== undefined) clearTimeout(deadlineTimer);
     const root = $('signupList');
     if (!root || revision < 0) return;
     if (!events.length) {
@@ -170,16 +183,20 @@ const createSignups = app => {
     }
     const cards = new Map([...root.children].map(card => [card.dataset.event, card]));
     if (!cards.size) root.textContent = '';
+    const now = serverNow();
+    let nextDeadline = Infinity;
     events.forEach((event, index) => {
       const card = cards.get(event.id) || makeCard(event.id);
       cards.delete(event.id);
       if (root.children[index] !== card) root.insertBefore(card, root.children[index] || null);
       const waiting = pending.has(event.id);
-      const full = event.entries.length >= capacity(event);
-      const key = event.version + '/' + canManage() + '/' + (full && waiting);
+      const closed = expired(event, now);
+      if (!closed && event.deadlineMs != null) nextDeadline = Math.min(nextDeadline, event.deadlineMs);
+      const unavailable = closed || event.entries.length >= capacity(event);
+      const key = [event.version, canManage(), closed, unavailable && waiting].join('/');
       if (card.dataset.version !== key) {
         card.dataset.version = key;
-        card.querySelector('.signup-info').innerHTML = details(event);
+        card.querySelector('.signup-info').innerHTML = details(event, closed);
         const rows = card.querySelector('.signup-rows');
         rows.innerHTML = roster(event);
         if (canManage()) {
@@ -202,12 +219,18 @@ const createSignups = app => {
       const form = card.querySelector('form');
       const submit = form.querySelector('button');
       // 自己的結果回來前，其他人的即時更新不代表這一筆報名失敗。
-      form.hidden = !waiting && full;
+      form.hidden = !waiting && unavailable;
       form.setAttribute('aria-busy', String(waiting));
       submit.textContent = waiting ? '報名中…' : '報名';
       submit.disabled = form.elements.badge.readOnly = waiting;
     });
     cards.forEach(card => card.remove());
+    // 到期不會改變名單版號。只為最近一場設定計時器，延長或取消截止時重新排程。
+    if (Number.isFinite(nextDeadline)) {
+      deadlineTimer = setTimeout(() => {
+        if (active()) draw();
+      }, Math.min(2147483647, Math.ceil(nextDeadline - serverNow())));
+    }
   }
 
   function message(error) {
@@ -218,6 +241,8 @@ const createSignups = app => {
 
   async function join(id, form) {
     if (!active() || pending.has(id) || form.hidden) return;
+    const event = events.find(item => item.id === id);
+    if (!event || expired(event, serverNow())) return draw();
     const input = form.elements.badge;
     const number = input.value.trim();
     pending.add(id);
@@ -291,18 +316,33 @@ const createSignups = app => {
     }).join('');
   }
 
+  function timeFields(id, label, value, required) {
+    const [day, time] = value.split('T');
+    const [hour, minute] = time.split(':');
+    return `<div class="signup-time">
+      <label class="field">${label}日期<input id="${id}Day" type="date" ${required ? 'required' : ''} value="${esc(day)}" max="9999-12-31"></label>
+      <div>${label}時間（24 小時制）<div class="signup-hm">
+        <select aria-label="${label}小時" id="${id}Hour">${timeOptions(24, hour)}</select>：
+        <select aria-label="${label}分鐘" id="${id}Minute">${timeOptions(60, minute)}</select>
+      </div></div>
+    </div>`;
+  }
+
+  function readTime(id) {
+    const day = $(id + 'Day').value;
+    return day ? day + 'T' + $(id + 'Hour').value + ':' + $(id + 'Minute').value : null;
+  }
+
   function editor(event) {
     if (!canManage()) return;
-    const [day, time] = (event?.meeting || 'T20:00').split('T');
-    const [hour, minute] = time.split(':');
     const entries = (event?.entries || []).map(p => ({ ...p }));
     const html = `<div class="signup-fields">
       <label class="field">標題<input id="signupTitle" required maxlength="100" value="${esc(event?.title)}" placeholder="輸入行動名稱"></label>
-      <div class="signup-time"><label class="field">集合日期<input id="signupDay" type="date" required value="${esc(day)}" max="9999-12-31"></label>
-        <div>集合時間（24 小時制）<div class="signup-hm">
-          <select aria-label="集合小時" id="signupHour">${timeOptions(24, hour)}</select>：
-          <select aria-label="集合分鐘" id="signupMinute">${timeOptions(60, minute)}</select>
-        </div></div>
+      ${timeFields('signup', '集合', event?.meeting || 'T20:00', true)}
+      ${timeFields('signupDeadline', '報名截止', event?.deadline || 'T20:00', false)}
+      <div class="signup-time-note">
+        <span>採臺灣時間，截止日期留空則不限時。</span>
+        <button type="button" class="small" id="signupNoDeadline">不設截止</button>
       </div>
       <label class="field">集合地點<input id="signupPlace" required maxlength="160" value="${esc(event?.place)}" placeholder="輸入集合地點"></label>
       <div class="signup-counts">
@@ -315,7 +355,7 @@ const createSignups = app => {
     function payload() {
       const args = {
         title: $('signupTitle').value.trim(), place: $('signupPlace').value.trim(),
-        meeting: $('signupDay').value + 'T' + $('signupHour').value + ':' + $('signupMinute').value,
+        meeting: readTime('signup'), deadline: readTime('signupDeadline'),
         slots: Number($('signupSlots').value), reserve: Number($('signupReserve').value),
       };
       if (!args.title || !args.place) return fieldError('請輸入行動名稱和集合地點。');
@@ -334,6 +374,31 @@ const createSignups = app => {
 
     manageModal(event ? '編輯行動' : '新增行動', html, event ? '儲存' : '建立行動',
       event ? 'edit' : 'create', payload, event ? '行動與名單已更新。' : '行動已建立。');
+    // 新表單先沿用集合時間，手動調整或清空截止日期後就不再連動。
+    let followMeeting = !event;
+    function updateDeadline() {
+      const empty = !$('signupDeadlineDay').value;
+      $('signupDeadlineHour').disabled = $('signupDeadlineMinute').disabled = empty;
+    }
+    for (const part of ['Day', 'Hour', 'Minute']) {
+      const field = $('signup' + part), deadline = $('signupDeadline' + part);
+      field.oninput = () => {
+        if (followMeeting) {
+          deadline.value = field.value;
+          updateDeadline();
+        }
+      };
+      deadline.oninput = () => {
+        followMeeting = false;
+        updateDeadline();
+      };
+    }
+    $('signupNoDeadline').onclick = () => {
+      followMeeting = false;
+      $('signupDeadlineDay').value = '';
+      updateDeadline();
+    };
+    updateDeadline();
     if (!entries.length) return;
     const order = $('signupOrder');
 

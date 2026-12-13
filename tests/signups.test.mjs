@@ -5,14 +5,16 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../js/signups.js', import.meta.url), 'utf8');
 
-function setup() {
+function setup(timers = {}) {
   const requests = [];
   const shared = { active: 'signups' };
   const document = { hidden: false };
   const elements = { signupTitle: ' 週末活動 ', signupPlace: ' 大廳 ', signupDay: '2026-12-19',
-    signupHour: '00', signupMinute: '05', signupSlots: '2', signupReserve: '0' };
+    signupHour: '00', signupMinute: '05', signupSlots: '2', signupReserve: '0',
+    signupDeadlineDay: '2026-12-18', signupDeadlineHour: '23', signupDeadlineMinute: '30' };
   for (const [id, value] of Object.entries(elements)) elements[id] = { value };
   elements.modalSave = { disabled: false };
+  elements.signupNoDeadline = {};
   elements.modal = { close() { shared.closed = true; } };
   const app = {
     shared,
@@ -28,7 +30,7 @@ function setup() {
       },
     },
   };
-  const page = runInNewContext(source + '\ncreateSignups(app)', { app, document });
+  const page = runInNewContext(source + '\ncreateSignups(app)', { app, document, ...timers });
   return { page, shared, document, requests, elements };
 }
 
@@ -63,7 +65,7 @@ test('只有開啟報名頁時才讀取，密集通知合併補讀且不傳登�
   assert.equal(requests.length, 2);
 });
 
-test('建立行動只送五個欄位，保留午夜時間與零備選，避免連續送出', async () => {
+test('建立行動保留跨日截止時間、午夜集合與零備選，避免連續送出', async () => {
   const { page, shared, requests } = setup();
   page.add();
   assert.equal(shared.submitHandler, undefined);
@@ -78,11 +80,82 @@ test('建立行動只送五個欄位，保留午夜時間與零備選，避免�
   assert.equal(requests[0].op, 'create');
   assert.equal(requests[0].token, 'test');
   assert.deepEqual(requests[0].args, {
-    title: '週末活動', place: '大廳', meeting: '2026-12-19T00:05', slots: 2, reserve: 0,
+    title: '週末活動', place: '大廳', meeting: '2026-12-19T00:05', deadline: '2026-12-18T23:30', slots: 2, reserve: 0,
   });
   requests[0].resolve({ revision: 4, events: [] });
   await first;
   assert.equal(shared.closed, true);
+});
+
+test('新表單的截止時間先跟著集合時間，手動調整或清除後保持獨立', async () => {
+  const { page, shared, requests, elements } = setup();
+  Object.assign(shared, { isAdmin: true, authToken: 'admin' });
+  page.add();
+  for (const part of ['Day', 'Hour', 'Minute']) {
+    elements['signup' + part].oninput();
+    assert.equal(elements['signupDeadline' + part].value, elements['signup' + part].value);
+  }
+  elements.signupDeadlineMinute.value = '02';
+  elements.signupDeadlineMinute.oninput();
+  elements.signupMinute.value = '10';
+  elements.signupMinute.oninput();
+  assert.equal(elements.signupDeadlineMinute.value, '02');
+  elements.signupNoDeadline.onclick();
+  elements.signupDay.oninput();
+  assert.equal(elements.signupDeadlineDay.value, '');
+  assert.equal(elements.signupDeadlineHour.disabled, true);
+  const saving = shared.submitHandler();
+  assert.equal(requests[0].args.deadline, null);
+  requests[0].resolve({ revision: 1, events: [] });
+  await saving;
+});
+
+test('按伺服器時間到點收起報名，延長再開放，截止前送出的請求仍等確認', async () => {
+  let elapsed = 0, timer;
+  const { page, requests, document, elements } = setup({
+    performance: { now: () => elapsed },
+    setTimeout(fn, ms) { timer = { fn, ms }; return timer; },
+    clearTimeout() { timer = null; },
+  });
+  const form = { elements: { badge: { value: '101' } }, querySelector: () => ({}), setAttribute() {} };
+  const info = {};
+  document.createElement = () => ({
+    dataset: {}, querySelector: s => s === 'form' ? form : s === '.signup-info' ? info : {},
+  });
+  elements.signupList = { children: [], insertBefore(node) { this.children.push(node); } };
+  const base = Date.parse('2026-12-19T00:00:00+08:00');
+  const event = { id: 'test', title: '跨日測試', meeting: '2026-12-19T00:05', place: '大廳',
+    slots: 2, reserve: 0, version: 1, entries: [], deadline: '2026-12-19T00:00', deadlineMs: base };
+  const load = page.refresh();
+  requests[0].resolve({ revision: 1, events: [event], serverMs: base - 100 });
+  await load;
+  assert.equal(form.hidden, false);
+  assert.equal(timer.ms, 100);
+  elapsed = 100;
+  timer.fn();
+  assert.equal(form.hidden, true);
+  assert.match(info.innerHTML, /報名已截止/);
+  const click = () => form.onsubmit({ preventDefault() {}, currentTarget: form });
+  click();
+  assert.equal(requests.length, 1);
+  const extended = { ...event, version: 2, deadline: '2026-12-19T00:01', deadlineMs: base + 60000 };
+  const refresh = page.refresh();
+  requests[1].resolve({ revision: 2, events: [extended], serverMs: base });
+  await refresh;
+  assert.equal(form.hidden, false);
+  elapsed += 59999;
+  click();
+  assert.equal(requests[2].op, 'join');
+  elapsed++;
+  timer.fn();
+  assert.match(info.innerHTML, /確認順位中/);
+  requests[2].resolve({ revision: 3, position: 1, serverMs: base + 60001, events: [
+    { ...extended, version: 3, entries: [{ number: '101', name: '甲', ms: base + 59999 }] },
+  ] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(form.hidden, true);
+  assert.match(info.innerHTML, /報名已截止/);
+  assert.equal(form.elements.badge.value, '');
 });
 
 test('末位的推播先到時，仍等待自己的報名結果，且不重複送出', async () => {
