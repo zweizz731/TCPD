@@ -29,7 +29,7 @@ function setup() {
     },
   };
   const page = runInNewContext(source + '\ncreateSignups(app)', { app, document });
-  return { page, shared, document, requests };
+  return { page, shared, document, requests, elements };
 }
 
 test('只有開啟報名頁時才讀取，密集通知合併補讀且不傳登入憑證', async () => {
@@ -83,4 +83,51 @@ test('建立行動只送五個欄位，保留午夜時間與零備選，避免�
   requests[0].resolve({ revision: 4, events: [] });
   await first;
   assert.equal(shared.closed, true);
+});
+
+test('末位的推播先到時，仍等待自己的報名結果，且不重複送出', async () => {
+  const { page, document, requests, elements } = setup();
+  const submit = {};
+  const form = {
+    elements: { badge: { value: '115' } },
+    querySelector: () => submit,
+    setAttribute(name, value) { this[name] = value; },
+  };
+  const info = {};
+  const card = {
+    dataset: {},
+    querySelector(selector) {
+      return selector === 'form' ? form : selector === '.signup-info' ? info : {};
+    },
+  };
+  document.createElement = () => card;
+  elements.signupList = { children: [], insertBefore(node) { this.children.push(node); } };
+  const event = {
+    id: 'test', title: '測試', place: '廣場', meeting: '2026-12-19T00:05',
+    slots: 1, reserve: 0, version: 1, entries: [],
+  };
+  const initial = page.refresh();
+  requests[0].resolve({ revision: 1, events: [event] });
+  await initial;
+  const click = () => form.onsubmit({ preventDefault() {}, currentTarget: form });
+  click();
+  click();
+  assert.equal(requests.filter(r => r.op === 'join').length, 1);
+  assert.equal(submit.disabled, true);
+  assert.equal(submit.textContent, '報名中…');
+  const full = {
+    ...event, version: 2, entries: [{ number: '115', name: '甲', ms: 1730000000000 }],
+  };
+  const pushed = page.refresh();
+  requests[2].resolve({ revision: 2, events: [full] });
+  await pushed;
+  assert.match(info.innerHTML, /確認順位中/);
+  assert.equal(form.hidden, false);
+  assert.equal(form['aria-busy'], 'true');
+  requests[1].resolve({ revision: 2, events: [full], position: 1 });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(info.innerHTML, /報名已滿/);
+  assert.equal(form.hidden, true);
+  assert.equal(form['aria-busy'], 'false');
+  assert.equal(form.elements.badge.value, '');
 });

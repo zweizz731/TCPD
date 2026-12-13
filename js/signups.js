@@ -1,4 +1,4 @@
-/* TCPD-V7.45 */
+/* TCPD-V7.46 */
 'use strict';
 
 // 行動報名獨立同步，不透過整份名冊的儲存佇列。
@@ -106,7 +106,9 @@ const createSignups = app => {
   function details(event) {
     const n = event.entries.length, cap = capacity(event);
     const openings = cap - n, main = Math.min(event.slots, n);
-    const label = openings <= 0 ? '報名已滿' : n < event.slots ? '正取剩 ' + (event.slots - n) + ' 人' : '備選剩 ' + openings + ' 人';
+    const label = openings <= 0
+      ? (pending.has(event.id) ? '確認順位中' : '報名已滿')
+      : n < event.slots ? '正取剩 ' + (event.slots - n) + ' 人' : '備選剩 ' + openings + ' 人';
     const [day, time] = event.meeting.split('T');
     return `<header class="panel-head">
       <h2>${esc(event.title)}</h2>
@@ -151,7 +153,9 @@ const createSignups = app => {
       const card = cards.get(event.id) || makeCard(event.id);
       cards.delete(event.id);
       if (root.children[index] !== card) root.insertBefore(card, root.children[index] || null);
-      const key = event.version + '/' + canManage();
+      const waiting = pending.has(event.id);
+      const full = event.entries.length >= capacity(event);
+      const key = event.version + '/' + canManage() + '/' + (full && waiting);
       if (card.dataset.version !== key) {
         card.dataset.version = key;
         card.querySelector('.signup-info').innerHTML = details(event);
@@ -162,9 +166,12 @@ const createSignups = app => {
         }
       }
       const form = card.querySelector('form');
-      form.hidden = event.entries.length >= capacity(event);
-      form.querySelector('button').disabled = pending.has(event.id);
-      form.elements.badge.readOnly = pending.has(event.id);
+      const submit = form.querySelector('button');
+      // 自己的結果回來前，其他人的即時更新不代表這一筆報名失敗。
+      form.hidden = !waiting && full;
+      form.setAttribute('aria-busy', String(waiting));
+      submit.textContent = waiting ? '報名中…' : '報名';
+      submit.disabled = form.elements.badge.readOnly = waiting;
     });
     cards.forEach(card => card.remove());
   }
