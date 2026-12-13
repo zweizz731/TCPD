@@ -1,4 +1,4 @@
-/* TCPD-V7.51 */
+/* TCPD-V7.52 */
 'use strict';
 
 // 頁面切換、導覽與共用對話框
@@ -77,8 +77,8 @@ const createNavigation = app => {
     ],
     issuance: [
       '06 / ISSUE & EXCHANGE',
-      '領用&兌換表',
-      '裝備領用與物品兌換紀錄',
+      '領用或兌換裝備表',
+      '表內名單依職位及警編排列',
       '＋ 新增表格',
     ],
     signups: ['06B / OPERATION SIGN-UP', '行動報名', '輸入警編報名，額滿後依序列入備選。', '＋ 新增行動'],

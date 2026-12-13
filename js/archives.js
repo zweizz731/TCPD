@@ -1,4 +1,4 @@
-/* TCPD-V7.51 */
+/* TCPD-V7.52 */
 'use strict';
 
 // 歷史資料比對、備份及還原
@@ -36,7 +36,7 @@ const createArchives = app => {
     equipmentItems: '裝備清單',
     equipmentCategories: '裝備類別',
     equipmentRules: '裝備資格',
-    equipmentIssues: '領用&兌換表',
+    equipmentIssues: '領用或兌換裝備表',
     vehicles: '警用車輛',
     documents: '警用文件',
     defaultDivisionsAdded: '部門初始化',

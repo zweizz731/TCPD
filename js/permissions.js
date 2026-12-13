@@ -1,4 +1,4 @@
-/* TCPD-V7.51 */
+/* TCPD-V7.52 */
 'use strict';
 
 // 角色權限、操作檢查及權限設定
@@ -24,7 +24,7 @@ const createPermissions = app => {
     departments: '部門編制／成員、資格、備註',
     uniforms: '基礎及部門警服',
     equipment: '警用裝備及購買資格',
-    issuance: '領用&兌換表',
+    issuance: '領用或兌換裝備表',
     vehicles: '警用車輛',
     documents: '警用文件／罰金計算器／搶案規則',
     history: '歷史紀錄查看／比對',

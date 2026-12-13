@@ -1,7 +1,7 @@
-/* TCPD-V7.51 */
+/* TCPD-V7.52 */
 'use strict';
 
-// 領用與兌換表及人員勾選
+// 領用或兌換裝備表及人員勾選
 const createIssuance = app => {
   const { shared } = app;
   const { ranks } = app.seeds;
@@ -76,9 +76,9 @@ const createIssuance = app => {
     const item = exchange ? null : shared.data.equipmentItems.find(x => x.id === r.itemId);
     const label = exchange ? '兌換' : '領用';
     const total = officers.reduce((sum, o) => sum + BigInt(quantityOf(r, o.id)), 0n);
-    const heading = exchange
-      ? `<h3>物品兌換表</h3><strong class="exchange-name">${esc(r.itemName)}</strong>`
-      : `<h3>${esc(item?.name ?? r.itemName)}</h3>${!item ? '<span class="sub record-category">物品已自裝備清單移除 · 保留原領用紀錄</span>' : ''}`;
+    const heading = `<h3${exchange ? ' class="exchange-name"' : ''}>${esc(item?.name ?? r.itemName)}</h3>${
+      !exchange && !item ? '<span class="sub record-category">物品已自裝備清單移除 · 保留原領用紀錄</span>' : ''
+    }`;
     const rows = officers.map(o => `<tr>
       <td><strong>${esc(o.name)}</strong>${app.personnel.englishNameLine(o)}${app.personnel.isFormer(o) ? '<span class="issue-former">離職／革職</span>' : ''}</td>
       <td class="idtext">${esc(o.number)}</td>
@@ -97,8 +97,8 @@ const createIssuance = app => {
     </article>`;
   }
 
-  function renderIssues() {
-    const records = shared.data.equipmentIssues.filter(visibleRegister);
+  function issueGroup(kind, records) {
+    if (!records.length) return '';
     let count = 0;
     const cards = records.map(r => {
       const officers = shared.data.officers
@@ -107,15 +107,26 @@ const createIssuance = app => {
       count += officers.length;
       return issueCard(r, officers);
     });
-    $('view').innerHTML = `<section class="panel">
-      <div class="panel-head"><div><div class="eyebrow">ISSUE &amp; EXCHANGE / TCPD</div><h2>領用&amp;兌換表</h2></div>
+    return `<section class="issue-group" data-register="${kind}" aria-labelledby="${kind}Heading">
+      <div class="issue-group-head">
+        <h2 id="${kind}Heading">${registerTitle(records[0])}</h2>
         <span class="sortnote">${records.length} 張表格 · ${count} 筆紀錄</span>
       </div>
-      <div class="issue-list">${cards.join('') || empty('尚未建立表格',
-        shared.isAdmin ? '選擇領用裝備，或輸入兌換物品名稱。' : '',
-        shared.isAdmin ? 'issue-add' : null, '＋ 新增表格')}</div>
-      <div class="panel-foot"><span>TCPD / RP ISSUE &amp; EXCHANGE</span><span>依職位及警編排列</span></div>
+      ${cards.join('')}
     </section>`;
+  }
+
+  function renderIssues() {
+    // 依建立方式分組，輸入與清單同名的物品仍是兌換表。
+    const issued = [], exchanged = [];
+    for (const record of shared.data.equipmentIssues) {
+      if (isExchange(record)) exchanged.push(record);
+      else if (app.equipment.isWeaponIssue(record)) issued.push(record);
+    }
+    const groups = issueGroup('issue', issued) + issueGroup('exchange', exchanged);
+    $('view').innerHTML = `<div class="issue-list">${groups || empty('尚未建立表格',
+      shared.isAdmin ? '選擇領用裝備，或輸入兌換物品名稱。' : '',
+      shared.isAdmin ? 'issue-add' : null, '＋ 新增表格')}</div>`;
   }
 
   function removeIssue(id) {
@@ -265,7 +276,7 @@ const createIssuance = app => {
       `<section data-issue-group="${kind}"><div class="issue-picker-title">${title} · <span data-issue-count></span> 人</div>${list.map(choice).join('')}</section>`;
     const current = r?.itemId ?? items[0]?.id;
     const missing = r && !items.some(x => x.id === current);
-    const title = r ? '編輯' + registerTitle(r) : '新增領用&兌換表';
+    const title = r ? '編輯' + registerTitle(r) : hasCatalog ? '新增領用表' : '新增物品兌換表';
     const catalogField = hasCatalog ? `<label class="field">領用裝備（${esc(category)}）
       <select id="issueItem" required>
         ${missing ? `<option value="${esc(r.itemId)}" selected>${esc(r.itemName)}（原裝備已移除）</option>` : ''}
@@ -279,7 +290,7 @@ const createIssuance = app => {
       'ISSUE & EXCHANGE / RECORD ENTRY',
       title,
       `<div class="issue-fields">${catalogField}${exchangeField}</div>
- ${!r ? `<p class="sub">${hasCatalog ? '輸入名稱會建立物品兌換表，留空則建立所選裝備的領用表。' : '目前沒有可選的領用裝備，輸入物品名稱即可建立兌換表。'}</p>` : ''}
+ ${!r ? `<p class="sub">${hasCatalog ? '從清單選擇裝備會建立領用表。手動輸入名稱則建立物品兌換表。' : '目前沒有可選的領用裝備，輸入物品名稱即可建立兌換表。'}</p>` : ''}
  ${hasCatalog ? '<div class="issue-item-preview" id="issuePreview"></div>' : ''}
  <div class="split"><label for="issueSearch"><strong>搜尋警員</strong></label><div class="issue-summary" aria-live="polite"><span class="issue-count" id="issueSelectedCount"></span><span class="issue-total" id="issueSelectedTotal"></span></div></div>
  <div class="issue-searchbar">

@@ -12,7 +12,7 @@
 | 總覽與統計 | `js/dashboard.js` |
 | 名冊、搜尋、個人檔案、日期與異動 | `js/roster.js`、`js/profile.js`、`js/personnel.js` |
 | 部門和警服 | `js/departments.js`、`js/uniforms.js` |
-| 裝備清單、領用&兌換表、車輛及共用編輯視窗 | `js/equipment.js`、`js/issuance.js`、`js/vehicles.js`、`js/catalog.js` |
+| 裝備清單、領用或兌換裝備表、車輛及共用編輯視窗 | `js/equipment.js`、`js/issuance.js`、`js/vehicles.js`、`js/catalog.js` |
 | 行動報名、截止時間、備選、名單順序、出席確認及同步 | `js/signups.js`、`js/supabase.js` |
 | 手動公告、名冊跑馬燈、人事異動公告、Discord 晉升公告 | `js/announcements.js`、`js/ticker.js`、`js/notices.js`、`js/promotions.js` |
 | 警用文件及獨立罰金計算器 | `js/documents.js`、`js/fines.js` |
@@ -32,7 +32,7 @@
 
 搶劫用具首次儲存時建立獨立的 `tcpd-robbery-tools` 文件。`title` 為欄位標題，`description` 每行列一項用具，空行後為下方說明。未建立文件時顯示六項預設用具，手動刪除全部項目後會保留空清單。兩份文件都只在搶案規則頁面顯示。
 
-「領用&兌換表」沿用 `equipmentIssues`、`issuance` 權限與既有備份格式。新增時選擇裝備會建立領用表，輸入兌換物品名稱則建立「物品兌換表」。兌換表將名稱存入 `itemName`，使用 `other` 分類及 `exchange:<表格 ID>` 作為獨立的 `itemId`，不新增裝備或占用裝備清單的領用名額。編輯時保留表格種類及識別碼。
+「領用或兌換裝備表」沿用 `equipmentIssues`、`issuance` 權限與既有備份格式。新增時選擇裝備會建立領用表，輸入兌換物品名稱則建立「物品兌換表」。兌換表將名稱存入 `itemName`，使用 `other` 分類及 `exchange:<表格 ID>` 作為獨立的 `itemId`，不新增裝備或占用裝備清單的領用名額。編輯時保留表格種類及識別碼。頁面依原紀錄分組，領用表在前，物品兌換表在後，組內保留建立順序。
 
 兩種表格均以警員 ID 為鍵，將勾選者各自的正整數件數存入 `quantities`。舊表未記載數量時，每位警員按 1 件計算。表頭加總顯示在表內的警員，切換搜尋條件不影響勾選和合計。編輯時保留已隱藏的既有紀錄及數量。
 
