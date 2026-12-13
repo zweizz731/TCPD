@@ -1,4 +1,4 @@
-/* TCPD-V7.48 */
+/* TCPD-V7.49 */
 'use strict';
 
 // 頁面切換、導覽與共用對話框
@@ -76,10 +76,10 @@ const createNavigation = app => {
       '＋ 新增資格表',
     ],
     issuance: [
-      '06 / EQUIPMENT ISSUE',
-      '警員領用裝備表',
-      '遊戲內裝備領用登記 · 已領用警員名冊',
-      '＋ 新增領用表',
+      '06 / ISSUE & EXCHANGE',
+      '領用&兌換表',
+      '裝備領用與物品兌換紀錄',
+      '＋ 新增表格',
     ],
     signups: ['06B / OPERATION SIGN-UP', '行動報名', '輸入警編報名，額滿後依序列入備選。', '＋ 新增行動'],
     vehicles: ['07 / VEHICLE REGISTER', '警用車輛', '遊戲內警車圖鑑 · A、B、C、D 級車輛', '＋ 新增車輛'],

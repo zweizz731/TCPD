@@ -1,18 +1,23 @@
-/* TCPD-V7.48 */
+/* TCPD-V7.49 */
 'use strict';
 
-// 領用表及人員勾選
+// 領用與兌換表及人員勾選
 const createIssuance = app => {
   const { shared } = app;
   const { ranks } = app.seeds;
   const { $, esc, uid, officerSort } = app.core;
   const { can } = app.permissions;
-  const { empty, openModal, fieldError, commit } = app.navigation;
+  const { empty, openModal, confirmModal, fieldError, commit } = app.navigation;
 
-  // RP equipment issue register. One register per catalog item; officer identities are stable IDs.
+  // 兌換表的物品識別碼與表格綁定，改名不影響裝備清單或其他表格。
+  const exchangeId = id => 'exchange:' + id;
+  const isExchange = r => r.category === 'other' && r.itemId === exchangeId(r.id);
+  const visibleRegister = r => isExchange(r) || app.equipment.isWeaponIssue(r);
+  const registerTitle = r => isExchange(r) ? '物品兌換表' : '領用表';
+
   function validateIssues(list, officerIds) {
     if (list === undefined) return [];
-    if (!Array.isArray(list)) throw Error('領用裝備資料格式無效。');
+    if (!Array.isArray(list)) throw Error('領用或兌換資料格式無效。');
     const ids = new Set(),
       items = new Set();
     return list.map(r => {
@@ -33,7 +38,7 @@ const createIssuance = app => {
         new Set(r.officerIds).size !== r.officerIds.length ||
         r.officerIds.some(id => typeof id !== 'string' || !officerIds.has(id))
       )
-        throw Error('領用裝備紀錄無效或重複。');
+        throw Error('領用或兌換紀錄無效或重複。');
       ids.add(r.id);
       items.add(r.itemId);
       return {
@@ -54,32 +59,63 @@ const createIssuance = app => {
     return !app.personnel.isFormer(o) && issueVisible(o);
   }
 
+  function issueCard(r, officers) {
+    const exchange = isExchange(r);
+    const item = exchange ? null : shared.data.equipmentItems.find(x => x.id === r.itemId);
+    const label = exchange ? '兌換' : '領用';
+    const heading = exchange
+      ? `<h3>物品兌換表</h3><strong class="exchange-name">${esc(r.itemName)}</strong>`
+      : `<h3>${esc(item?.name ?? r.itemName)}</h3>${!item ? '<span class="sub record-category">物品已自裝備清單移除 · 保留原領用紀錄</span>' : ''}`;
+    const rows = officers.map(o => `<tr>
+      <td><strong>${esc(o.name)}</strong>${app.personnel.englishNameLine(o)}${app.personnel.isFormer(o) ? '<span class="issue-former">離職／革職</span>' : ''}</td>
+      <td class="idtext">${esc(o.number)}</td>
+      <td>${esc(ranks[o.rank][0])}<span class="english">${esc(ranks[o.rank][1])}</span></td>
+    </tr>`).join('');
+    return `<article class="issue-card">
+      <div class="issue-card-head">
+        <div class="equip-label">${item ? app.equipment.equipmentImage(item) : ''}<div>${heading}</div></div>
+        <div class="actions"><span class="issue-count">已${label} ${officers.length} 人</span>
+          ${shared.isAdmin ? `<button class="small" data-action="issue-edit" data-id="${esc(r.id)}">編輯${label}表</button><button class="small danger" data-action="issue-delete" data-id="${esc(r.id)}">刪除表格</button>` : ''}
+        </div>
+      </div>
+      ${rows ? `<div class="table-wrap"><table><thead><tr><th>警員姓名</th><th>警員編號</th><th>職位</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : `<p class="issue-empty">目前無已${label}警員。</p>`}
+    </article>`;
+  }
+
   function renderIssues() {
-    const category = esc(app.equipment.issueCategoryName());
-    const records = shared.data.equipmentIssues.filter(app.equipment.isWeaponIssue);
-    const issuedCount = records.reduce(
-      (n, r) => n + shared.data.officers.filter(o => r.officerIds.includes(o.id) && issueVisible(o)).length,
-      0
-    );
-    $('view').innerHTML =
-      `<section class="panel"><div class="panel-head"><div><div class="eyebrow">ISSUE REGISTER / TCPD</div><h2>警員領用裝備表</h2></div><span class="sortnote">${records.length} 項裝備 · ${issuedCount} 筆領用紀錄</span></div><div class="issue-list">${
-        records.length
-          ? records
-              .map(r => {
-                const item = shared.data.equipmentItems.find(x => x.id === r.itemId),
-                  officers = shared.data.officers
-                    .filter(o => r.officerIds.includes(o.id) && issueVisible(o))
-                    .sort(officerSort);
-                return `<article class="issue-card"><div class="issue-card-head"><div class="equip-label">${item ? app.equipment.equipmentImage(item) : ''}<div><h3>${esc(item?.name ?? r.itemName)}</h3>${!item ? '<span class="sub record-category">物品已自裝備清單移除 · 保留原領用紀錄</span>' : ''}</div></div><div class="actions"><span class="issue-count">已領用 ${officers.length} 人</span>${shared.isAdmin ? `<button class="small" data-action="issue-edit" data-id="${esc(r.id)}">編輯領用表</button><button class="small danger" data-action="issue-delete" data-id="${esc(r.id)}">刪除表格</button>` : ''}</div></div>${officers.length ? `<div class="table-wrap"><table><thead><tr><th>警員姓名</th><th>警員編號</th><th>職位</th></tr></thead><tbody>${officers.map(o => `<tr><td><strong>${esc(o.name)}</strong>${app.personnel.englishNameLine(o)}${app.personnel.isFormer(o) ? '<span class="issue-former">離職／革職</span>' : ''}</td><td class="idtext">${esc(o.number)}</td><td>${esc(ranks[o.rank][0])}<span class="english">${esc(ranks[o.rank][1])}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="issue-empty">目前無已領用警員。</p>'}</article>`;
-              })
-              .join('')
-          : empty(
-              '尚未建立領用表',
-              `僅「${category}」可建立領用名冊，僅顯示已勾選的人員。`,
-              shared.isAdmin ? 'issue-add' : null,
-              '＋ 新增領用表'
-            )
-      }</div><div class="panel-foot"><span>TCPD / RP EQUIPMENT ISSUE</span><span>${category}限定 · 警督（含）以下在職警員 · 依職位及警編排列</span></div></section>`;
+    const records = shared.data.equipmentIssues.filter(visibleRegister);
+    let count = 0;
+    const cards = records.map(r => {
+      const officers = shared.data.officers
+        .filter(o => r.officerIds.includes(o.id) && issueVisible(o))
+        .sort(officerSort);
+      count += officers.length;
+      return issueCard(r, officers);
+    });
+    $('view').innerHTML = `<section class="panel">
+      <div class="panel-head"><div><div class="eyebrow">ISSUE &amp; EXCHANGE / TCPD</div><h2>領用&amp;兌換表</h2></div>
+        <span class="sortnote">${records.length} 張表格 · ${count} 筆紀錄</span>
+      </div>
+      <div class="issue-list">${cards.join('') || empty('尚未建立表格',
+        shared.isAdmin ? '選擇領用裝備，或輸入兌換物品名稱。' : '',
+        shared.isAdmin ? 'issue-add' : null, '＋ 新增表格')}</div>
+      <div class="panel-foot"><span>TCPD / RP ISSUE &amp; EXCHANGE</span><span>依職位及警編排列</span></div>
+    </section>`;
+  }
+
+  function removeIssue(id) {
+    if (!can('issuance')) return;
+    const record = shared.data.equipmentIssues.find(r => r.id === id);
+    if (!record || !visibleRegister(record)) return;
+    const title = registerTitle(record);
+    const epoch = shared.accessEpoch;
+    const item = shared.data.equipmentItems.find(x => x.id === record.itemId);
+    confirmModal('刪除' + title, `確定刪除「${item?.name ?? record.itemName}」的${title}？不會刪除警員或裝備檔案。`, () => {
+      if (!can('issuance') || epoch !== shared.accessEpoch) return;
+      shared.data.equipmentIssues = shared.data.equipmentIssues.filter(r => r.id !== id);
+      commit('已刪除' + title);
+    });
   }
 
   function issueSearchText(value) {
@@ -157,20 +193,12 @@ const createIssuance = app => {
     if (!can('issuance')) return;
     const epoch = shared.accessEpoch,
       r = shared.data.equipmentIssues.find(x => x.id === id);
-    if (id && (!r || !app.equipment.isWeaponIssue(r))) return;
+    if (id && (!r || !visibleRegister(r))) return;
+    const exchange = r && isExchange(r);
     const category = app.equipment.issueCategoryName();
     const used = new Set(shared.data.equipmentIssues.filter(x => x.id !== id).map(x => x.itemId));
     const items = shared.data.equipmentItems.filter(x => app.equipment.isWeaponItem(x) && !used.has(x.id));
-    if (!r && !items.length) {
-      openModal(
-        'ISSUE / RECORD ENTRY',
-        '新增領用表',
-        `<p>「${esc(category)}」沒有可新增的裝備。請先至警用裝備清單新增或分類物品，或編輯現有領用表。</p>`,
-        () => $('modal').close(),
-        '關閉'
-      );
-      return;
-    }
+    const hasCatalog = !exchange && (!!r || items.length > 0);
     const hiddenIds = (r?.officerIds ?? []).filter(oid =>
       shared.data.officers.some(o => o.id === oid && !issueVisible(o))
     );
@@ -185,11 +213,23 @@ const createIssuance = app => {
       `<section data-issue-group="${kind}"><div class="issue-picker-title">${title} · <span data-issue-count></span> 人</div>${list.map(choice).join('')}</section>`;
     const current = r?.itemId ?? items[0]?.id;
     const missing = r && !items.some(x => x.id === current);
+    const title = r ? '編輯' + registerTitle(r) : '新增領用&兌換表';
+    const catalogField = hasCatalog ? `<label class="field">領用裝備（${esc(category)}）
+      <select id="issueItem" required>
+        ${missing ? `<option value="${esc(r.itemId)}" selected>${esc(r.itemName)}（原裝備已移除）</option>` : ''}
+        ${items.map(x => `<option value="${esc(x.id)}" ${x.id === current ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+      </select></label>` : '';
+    const exchangeField = !r || exchange ? `<label class="field">兌換物品名稱
+      <input id="exchangeName" maxlength="100" autocomplete="off" ${hasCatalog ? '' : 'required'}
+        value="${exchange ? esc(r.itemName) : ''}" placeholder="輸入兌換物品名稱">
+    </label>` : '';
     openModal(
-      'ISSUE / RECORD ENTRY',
-      r ? '編輯領用表' : '新增領用表',
-      `<label class="field">領用裝備（僅「${esc(category)}」）<select id="issueItem" required>${missing ? `<option value="${esc(r.itemId)}" selected>${esc(r.itemName)}（原裝備已移除）</option>` : ''}${items.map(x => `<option value="${esc(x.id)}" ${x.id === current ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label><div class="issue-item-preview" id="issuePreview"></div>
- <div class="split"><label for="issueSearch"><strong>搜尋領用警員</strong></label><span class="issue-count" id="issueSelectedCount" aria-live="polite"></span></div>
+      'ISSUE & EXCHANGE / RECORD ENTRY',
+      title,
+      `<div class="issue-fields">${catalogField}${exchangeField}</div>
+ ${!r ? `<p class="sub">${hasCatalog ? '輸入名稱會建立物品兌換表，留空則建立所選裝備的領用表。' : '目前沒有可選的領用裝備，輸入物品名稱即可建立兌換表。'}</p>` : ''}
+ ${hasCatalog ? '<div class="issue-item-preview" id="issuePreview"></div>' : ''}
+ <div class="split"><label for="issueSearch"><strong>搜尋警員</strong></label><span class="issue-count" id="issueSelectedCount" aria-live="polite"></span></div>
  <div class="issue-searchbar">
   <input id="issueSearch" placeholder="警員姓名、英文簡稱或警編" autocomplete="off" aria-controls="issuePicker">
   <button type="button" class="small" id="issueClear">清除搜尋</button>
@@ -200,21 +240,21 @@ const createIssuance = app => {
   <button type="button" class="small" id="issueNone"></button>
  </div>
  <div class="issue-picker" id="issuePicker">
-  ${group('active', '可領用在職警員（警督含以下）', eligible)}
-  ${prior.length ? group('prior', '原已領用，狀態已變更', prior) : ''}
+  ${group('active', '在職警員（警督含以下）', eligible)}
+  ${prior.length ? group('prior', '原已登記，狀態已變更', prior) : ''}
   <div id="issueNoResults" hidden></div>
  </div>
- <p class="sub">可分次搜尋並勾選警員，清除搜尋會保留勾選。儲存後可點「編輯領用表」調整名單。</p>
- ${hiddenIds.length ? `<p class="sub">另有 ${hiddenIds.length} 筆警監以上的既有領用紀錄已隱藏，儲存時仍會保留。</p>` : ''}`,
+ <p class="sub">可分次搜尋並勾選警員，清除搜尋會保留勾選。儲存後仍可編輯名單。</p>
+ ${hiddenIds.length ? `<p class="sub">另有 ${hiddenIds.length} 筆警監以上的既有紀錄已隱藏，儲存時仍會保留。</p>` : ''}`,
       () => {
         if (!can('issuance') || epoch !== shared.accessEpoch) return;
-        const itemId = $('issueItem').value,
-          item = shared.data.equipmentItems.find(x => x.id === itemId);
-        if (
-          item
-            ? !app.equipment.isWeaponItem(item)
-            : !r || r.itemId !== itemId || !app.equipment.isWeaponIssue(r)
-        )
+        const name = $('exchangeName')?.value.trim() || '';
+        if (!name && !hasCatalog) return fieldError('請輸入兌換物品名稱。');
+        if (name.length > 100) return fieldError('物品名稱最多 100 字。');
+        const recordId = r?.id ?? uid();
+        const itemId = name ? exchangeId(recordId) : $('issueItem').value;
+        const item = shared.data.equipmentItems.find(x => x.id === itemId);
+        if (!name && (item ? !app.equipment.isWeaponItem(item) : !r || r.itemId !== itemId))
           return fieldError(`請選擇「${category}」的裝備。`);
         if (shared.data.equipmentIssues.some(x => x.id !== id && x.itemId === itemId))
           return fieldError('此裝備已建立領用表。');
@@ -224,30 +264,39 @@ const createIssuance = app => {
             shared.data.officers.some(o => o.id === oid && (issueEligible(o) || selected.has(oid)))
           );
         const entry = {
-          id: r?.id ?? uid(),
+          id: recordId,
           itemId,
-          itemName: item?.name ?? r.itemName,
-          category: 'weapon',
+          itemName: name || (item?.name ?? r.itemName),
+          category: name ? 'other' : 'weapon',
           officerIds: [...new Set([...hiddenIds, ...officerIds])],
         };
         if (r) Object.assign(r, entry);
         else shared.data.equipmentIssues.push(entry);
-        commit(r ? '已更新領用紀錄' : '已新增領用表');
+        commit((r ? '已更新' : '已新增') + registerTitle(entry));
       },
       r ? '儲存變更' : '儲存'
     );
-    const preview = () => {
-      const item = shared.data.equipmentItems.find(x => x.id === $('issueItem').value);
-      $('issuePreview').innerHTML = item
+    const select = $('issueItem'), input = $('exchangeName');
+    function preview() {
+      const useName = !!input?.value.trim();
+      if (!r) $('modalTitle').textContent = useName ? '新增物品兌換表' : title;
+      if (!select) return;
+      select.disabled = useName;
+      const panel = $('issuePreview');
+      panel.hidden = useName;
+      if (useName) return;
+      const item = shared.data.equipmentItems.find(x => x.id === select.value);
+      panel.innerHTML = item
         ? `${item.image ? `<img src="${esc(item.image)}" alt="">` : ''}<strong>${esc(item.name)}</strong>`
         : '<span class="sub">原裝備已移除，保留領用紀錄。</span>';
-    };
-    $('issueItem').onchange = preview;
+    }
+    if (select) select.onchange = preview;
+    if (input) input.oninput = preview;
     preview();
     bindIssuePicker();
   }
 
   renderIssues = app.permissions.readonlyRender(renderIssues, 'issuance');
 
-  return Object.freeze({ validateIssues, renderIssues, issueModal });
+  return Object.freeze({ validateIssues, renderIssues, issueModal, removeIssue });
 };

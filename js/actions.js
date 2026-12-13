@@ -1,4 +1,4 @@
-/* TCPD-V7.48 */
+/* TCPD-V7.49 */
 'use strict';
 
 // 跨頁面操作及表單事件
@@ -124,10 +124,7 @@ const createActions = app => {
           app.issuance.issueModal(id);
           break;
         case 'issue-delete':
-          confirmModal('刪除領用表', '確定刪除此領用紀錄？不會刪除警員或裝備檔案。', () => {
-            shared.data.equipmentIssues = shared.data.equipmentIssues.filter(r => r.id !== id);
-            commit('已刪除領用表');
-          });
+          app.issuance.removeIssue(id);
           break;
         case 'open-profile':
           if (o) {
