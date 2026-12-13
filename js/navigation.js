@@ -1,4 +1,4 @@
-/* TCPD-V7.46 */
+/* TCPD-V7.47 */
 'use strict';
 
 // 頁面切換、導覽與共用對話框
@@ -141,7 +141,9 @@ const createNavigation = app => {
     const p = pages[shared.active];
     document.body.classList.toggle('readonly', !shared.isAdmin);
     document.body.classList.toggle('admin-active', shared.isAdmin);
-    $('adminToggle').textContent = shared.isAdmin || shared.localPreview ? '登出管理' : '登入管理';
+    const showLogout = shared.isAdmin || !!shared.localPreview;
+    $('adminToggle').textContent = showLogout ? '登出管理' : '登入管理';
+    $('adminToggle').classList.toggle('logout', showLogout);
     $('accessMode').textContent = app.permissions.currentRoleName();
     $('sectionCode').textContent = p[0];
     $('pageTitle').textContent = p[1];

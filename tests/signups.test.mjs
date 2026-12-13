@@ -24,7 +24,7 @@ function setup() {
     supabase: {
       cloudRPC(name, { op, args }, token) {
         assert.equal(name, 'tcpd_signups');
-        return new Promise(resolve => requests.push({ op, args: { ...args }, token, resolve }));
+        return new Promise((resolve, reject) => requests.push({ op, args: { ...args }, token, resolve, reject }));
       },
     },
   };
@@ -130,4 +130,53 @@ test('末位的推播先到時，仍等待自己的報名結果，且不重複�
   assert.equal(form.hidden, true);
   assert.equal(form['aria-busy'], 'false');
   assert.equal(form.elements.badge.value, '');
+});
+
+test('點名依報名者儲存，調整順位時保留待確認狀態，失敗時還原最新勾選', async () => {
+  const { page, document, elements, shared, requests } = setup();
+  Object.assign(shared, { isAdmin: true, authToken: 'admin', accessEpoch: 1 });
+  const boxes = [0, 1].map(i => ({ dataset: { attendance: String(i) } }));
+  const form = { elements: { badge: {} }, querySelector: () => ({}), setAttribute() {} };
+  const rows = {}, info = {};
+  const parts = { form, '.signup-rows': rows, '.signup-info': info };
+  const card = { dataset: {}, querySelector: s => parts[s] || {}, querySelectorAll: () => boxes };
+  document.createElement = () => card;
+  elements.signupList = { children: [], insertBefore(node) { this.children.push(node); } };
+  const a = { id: 'a', number: '110', name: '甲', ms: 1730000000000 };
+  const b = { id: 'b', number: '111', name: '乙', ms: a.ms };
+  const snapshot = (revision, entries) => ({ revision, events: [{
+    id: 'event', title: '測試', place: '大廳', meeting: '2026-12-19T00:05',
+    slots: 1, reserve: 1, version: revision, entries,
+  }] });
+  const click = (i, checked) => rows.onchange({ target: { ...boxes[i], checked } });
+  const loaded = page.refresh();
+  assert.equal(requests[0].token, 'admin');
+  requests[0].resolve(snapshot(1, [a, b]));
+  await loaded;
+  assert.match(rows.innerHTML, /110 甲 出席/);
+  click(0, true);
+  click(0, true);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].op, 'attendance');
+  assert.equal(requests[1].token, 'admin');
+  assert.deepEqual(requests[1].args, { id: 'event', officerId: 'a', ms: a.ms, present: true });
+  const moved = page.refresh();
+  requests[2].resolve(snapshot(3, [b, { ...a, present: true }]));
+  await moved;
+  assert.equal(boxes[0].checked, false);
+  assert.equal(boxes[1].disabled, true);
+  requests[1].resolve(snapshot(2, [{ ...a, present: true }, b]));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(boxes[1].disabled, false);
+  assert.equal(boxes[1].checked, true);
+  assert.match(info.innerHTML, /已出席 1 \/ 2 人/);
+  click(1, false);
+  assert.equal(requests[3].args.present, false);
+  assert.equal(boxes[1].checked, false);
+  requests[3].reject(new Error('network'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(boxes[1].checked, true);
+  assert.equal(boxes[1].disabled, false);
+  assert.equal(requests[4].args.since, 3);
+  requests[4].resolve({ revision: 3, events: null });
 });

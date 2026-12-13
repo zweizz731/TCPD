@@ -1,4 +1,4 @@
-/* TCPD-V7.46 */
+/* TCPD-V7.47 */
 'use strict';
 
 // 行動報名獨立同步，不透過整份名冊的儲存佇列。
@@ -16,10 +16,17 @@ const createSignups = app => {
   const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' });
   const badgeAttrs = 'inputmode="numeric" required maxlength="3" pattern="[1-9][0-9]{2}" title="請輸入 100 至 999 的警編" autocomplete="off"';
   let revision = -1, events = [], reading = false, readAgain = false;
+  let accessEpoch = shared.accessEpoch;
   const pending = new Set();
+  const attendancePending = new Map();
+  const entryKey = (id, p) => `${id}/${p.id}/${p.ms}`;
 
-  function rpc(op, args, token) {
-    return app.supabase.cloudRPC('tcpd_signups', { op, args }, token);
+  async function rpc(op, args) {
+    const epoch = shared.accessEpoch;
+    const token = canManage() ? shared.authToken : undefined;
+    const data = await app.supabase.cloudRPC('tcpd_signups', { op, args }, token);
+    if (epoch === shared.accessEpoch) apply(data);
+    return data;
   }
 
   function apply(data) {
@@ -40,7 +47,7 @@ const createSignups = app => {
     }
     reading = true;
     try {
-      apply(await rpc('list', { since: revision }));
+      await rpc('list', { since: revision });
     } catch {
       if (active() && $('signupWarning')) {
         $('signupWarning').hidden = false;
@@ -72,6 +79,14 @@ const createSignups = app => {
       $('view').innerHTML = '<p class="notice">請連上雲端後再開啟行動報名。</p>';
       return;
     }
+    // 登入、登出時即使版號相同，也要重新讀取該身分的名單。
+    if (accessEpoch !== shared.accessEpoch) {
+      accessEpoch = shared.accessEpoch;
+      revision = -1;
+      events = [];
+      attendancePending.clear();
+      $('signupList')?.remove();
+    }
     if (!$('signupList')) {
       $('view').innerHTML = `<div id="signupWarning" class="notice" role="alert" hidden>
         報名資料暫時無法同步，請檢查連線。 <button class="small" type="button">重新讀取</button>
@@ -91,15 +106,20 @@ const createSignups = app => {
 
   function roster(event) {
     if (!event.entries.length) return '<p class="signup-empty">尚無人報名</p>';
+    const manage = canManage();
     const rows = event.entries.map((p, i) => {
       const day = date.format(p.ms).replaceAll('-', '/');
-      return `<tr><td>${Math.min(i + 1, capacity(event))}</td>
+      const attendance = manage ? `<td class="signup-attendance"><label>
+        <input type="checkbox" data-attendance="${i}" aria-label="${esc(p.number)} ${esc(p.name)} 出席">
+        </label></td>` : '';
+      return `<tr>${attendance}<td class="signup-rank">${Math.min(i + 1, capacity(event))}</td>
         <td><span class="idtext">${esc(p.number)}</span> <strong>${esc(p.name)}</strong></td>
         <td>${status(event, i)}</td>
         <td><time datetime="${new Date(p.ms).toISOString()}"><span>${day.slice(5)}</span> ${clock.format(p.ms)}</time></td></tr>`;
     }).join('');
     return `<table class="signup-roster" aria-label="${esc(event.title)} 報名順序">
-      <thead><tr><th>順位</th><th>警編 / 姓名</th><th>狀態</th><th>報名時間</th></tr></thead>
+      <thead><tr>${manage ? '<th class="signup-attendance">出席</th>' : ''}
+        <th class="signup-rank">順位</th><th>警編 / 姓名</th><th>狀態</th><th>報名時間</th></tr></thead>
       <tbody>${rows}</tbody></table>`;
   }
 
@@ -113,6 +133,7 @@ const createSignups = app => {
     return `<header class="panel-head">
       <h2>${esc(event.title)}</h2>
       <span class="signup-remaining ${openings <= 0 ? 'full' : ''}">${label}</span>
+      ${canManage() && n ? `<span class="signup-present">已出席 ${event.entries.filter(p => p.present).length} / ${n} 人</span>` : ''}
       ${canManage() ? '<div class="actions"><button class="small" data-signup-edit>編輯</button><button class="small danger" data-signup-delete>刪除</button></div>' : ''}
       </header>
       <dl class="signup-details">
@@ -159,11 +180,24 @@ const createSignups = app => {
       if (card.dataset.version !== key) {
         card.dataset.version = key;
         card.querySelector('.signup-info').innerHTML = details(event);
-        card.querySelector('.signup-rows').innerHTML = roster(event);
+        const rows = card.querySelector('.signup-rows');
+        rows.innerHTML = roster(event);
         if (canManage()) {
+          rows.onchange = e => {
+            const p = event.entries[e.target.dataset.attendance];
+            if (p) void setAttendance(event.id, p, e.target.checked);
+          };
           card.querySelector('[data-signup-edit]').onclick = () => editor(event);
           card.querySelector('[data-signup-delete]').onclick = () => remove(event);
         }
+      }
+      if (canManage()) {
+        card.querySelectorAll('[data-attendance]').forEach(box => {
+          const p = event.entries[box.dataset.attendance];
+          const key = entryKey(event.id, p);
+          box.checked = attendancePending.get(key) ?? !!p.present;
+          box.disabled = attendancePending.has(key);
+        });
       }
       const form = card.querySelector('form');
       const submit = form.querySelector('button');
@@ -191,7 +225,6 @@ const createSignups = app => {
     try {
       const data = await rpc('join', { id, number });
       input.value = '';
-      apply(data);
       notify(`警編 ${number} 報名成功，順位第 ${data.position} 名。`);
     } catch (error) {
       notify(message(error));
@@ -199,6 +232,27 @@ const createSignups = app => {
     } finally {
       pending.delete(id);
       if (active()) draw();
+    }
+  }
+
+  async function setAttendance(id, p, present) {
+    const key = entryKey(id, p);
+    if (!canManage() || attendancePending.has(key)) return;
+    const epoch = shared.accessEpoch;
+    attendancePending.set(key, present);
+    draw();
+    try {
+      await rpc('attendance', { id, officerId: p.id, ms: p.ms, present });
+    } catch (error) {
+      if (epoch === shared.accessEpoch) {
+        notify(message(error));
+        void refresh();
+      }
+    } finally {
+      if (epoch === shared.accessEpoch) {
+        attendancePending.delete(key);
+        if (active()) draw();
+      }
     }
   }
 
@@ -211,7 +265,7 @@ const createSignups = app => {
       if (!args) return;
       $('modalSave').disabled = true;
       try {
-        apply(await rpc(op, args, shared.authToken));
+        await rpc(op, args);
         if (shared.submitHandler === submit) $('modal').close();
         notify(success);
       } catch (error) {
