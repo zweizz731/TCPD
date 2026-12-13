@@ -1,4 +1,4 @@
-/* TCPD-V7.50 */
+/* TCPD-V7.51 */
 'use strict';
 
 // 案件只存一份，依規模由小到大排列。優先級永遠使用同一份清單的反序。
@@ -7,9 +7,15 @@ const createRobbery = app => {
   const { $, esc } = app.core;
   const { openModal, confirmModal, fieldError, commit } = app.navigation;
   const documentId = 'tcpd-robbery-rules';
-  const isRulebook = d => d.id === documentId;
+  const toolsId = 'tcpd-robbery-tools';
+  const isRulebook = d => d.id === documentId || d.id === toolsId;
   const editable = () => shared.active === 'robbery' && app.permissions.can('documents') &&
     !!shared.authToken && !shared.localPreview;
+  const defaultTools = {
+    title: '搶劫用具',
+    items: ['金屬探測器', '訊號分析儀', '焊接器', '熱熔劑', '電線鉗', '搶劫萬能鑰匙'],
+    note: '看到可沒收，也可選擇不沒收 (屬於自由裁量範疇)',
+  };
   const defaults = {
     cases: [
       { name: 'ATM', condition: '快閃', people: '1', cars: '1', police: '2', patrol: '2' },
@@ -48,7 +54,7 @@ const createRobbery = app => {
   }
 
   function read() {
-    const doc = shared.data.documents.find(isRulebook);
+    const doc = shared.data.documents.find(d => d.id === documentId);
     if (!doc) return defaults;
     const split = doc.description.indexOf(generalHeading);
     const [header, ...rows] = doc.description.slice(0, split).split('\n');
@@ -61,19 +67,62 @@ const createRobbery = app => {
     return { cases, general: lines(doc.description.slice(split + generalHeading.length)) };
   }
 
-  function save(book, message) {
+  // 用具獨立存放，每行一項，首個空行後保留說明。已清空的清單不再載入預設值。
+  function readTools() {
+    const doc = shared.data.documents.find(d => d.id === toolsId);
+    if (!doc) return defaultTools;
+    const [list, ...note] = doc.description.split('\n\n');
+    return { title: doc.title, items: lines(list), note: note.join('\n\n') };
+  }
+
+  function saveDocument(id, title, description, message) {
     if (!editable() || !$('modal').open) return;
-    const description = encode(book);
     const documents = shared.data.documents;
-    const current = documents.find(isRulebook);
-    if (description === current?.description) return $('modal').close();
+    const current = documents.find(d => d.id === id);
+    if (current && id === documentId) title = current.title;
+    if (current && description === current.description && title === current.title) return $('modal').close();
     if (description.length > 30000) return fieldError('搶案規則總長度超過 30,000 字，請縮短內容。');
-    if (current) current.description = description;
+    if (current) Object.assign(current, { title, description });
     else {
       if (documents.length >= 500) return fieldError('文件數量已達上限。');
-      documents.push({ id: documentId, title: '搶案規則', url: 'https://zweizz731.github.io/TCPD/#robbery', description });
+      documents.push({ id, title, url: 'https://zweizz731.github.io/TCPD/#robbery', description });
     }
     commit(message);
+  }
+
+  function save(book, message) {
+    saveDocument(documentId, '搶案規則', encode(book), message);
+  }
+
+  function editTools(tools) {
+    if (!editable()) return;
+    const epoch = shared.accessEpoch;
+    const row = name => `<div class="case-tool-row">
+      <input name="tool" aria-label="用具名稱" placeholder="輸入用具名稱" value="${esc(name)}">
+      <button type="button" class="small danger" data-remove-tool>刪除</button>
+    </div>`;
+    openModal('TCPD / ROBBERY RULES', '編輯用具清單', `
+      <label class="field">標題<input name="toolTitle" required maxlength="200" value="${esc(tools.title)}"></label>
+      <div class="split"><strong>用具名稱</strong><button type="button" class="small" id="addTool">＋ 新增用具</button></div>
+      <div id="toolRows">${tools.items.map(row).join('')}</div>
+      <label class="field">下方說明<textarea name="toolNote" rows="2">${esc(tools.note)}</textarea></label>`,
+      () => {
+        if (!editable() || epoch !== shared.accessEpoch) return;
+        const fields = new FormData($('modalForm'));
+        const title = fields.get('toolTitle').trim();
+        if (!title) return fieldError('請輸入標題。');
+        const items = fields.getAll('tool').map(name => name.trim()).filter(Boolean);
+        const note = fields.get('toolNote').trim();
+        saveDocument(toolsId, title, items.join('\n') + '\n\n' + note, '已更新用具清單');
+      }, '儲存變更');
+    const rows = $('toolRows');
+    $('addTool').onclick = () => {
+      rows.insertAdjacentHTML('beforeend', row(''));
+      rows.lastElementChild.querySelector('input').focus();
+    };
+    rows.onclick = e => {
+      if (e.target.closest('[data-remove-tool]')) e.target.closest('.case-tool-row').remove();
+    };
   }
 
   function editCase(book, index) {
@@ -172,6 +221,7 @@ const createRobbery = app => {
       return;
     }
     const { cases, general } = book;
+    const tools = readTools();
     const priority = cases.slice().reverse().map((c, i) =>
       `<li>${i ? downArrow : ''}<span>${esc(c.name)}</span></li>`
     ).join('');
@@ -185,6 +235,12 @@ const createRobbery = app => {
           <div class="panel-head"><h2 id="priorityHeading">案件響應優先級</h2></div>
           <ol role="list">${priority}</ol>
         </section>
+        <section class="panel case-tools" aria-labelledby="toolsHeading">
+          <div class="panel-head"><h2 id="toolsHeading">${esc(tools.title)}</h2>
+            ${manage ? '<button class="small" id="editTools" aria-label="編輯用具清單">編輯</button>' : ''}</div>
+          ${tools.items.length ? `<ul>${tools.items.map(name => `<li>${esc(name)}</li>`).join('')}</ul>` : '<p class="record-empty">尚未新增用具。</p>'}
+          ${tools.note ? `<p class="case-tools-note">${esc(tools.note)}</p>` : ''}
+        </section>
         <section class="panel case-general"><div class="panel-head"><h2>共通規則</h2>
           ${manage ? '<button class="small" id="editGeneralRules">編輯</button>' : ''}</div>
           ${general.length ? `<ul>${general.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : '<p class="record-empty">尚無共通規則。</p>'}
@@ -197,6 +253,7 @@ const createRobbery = app => {
       const button = e.target.closest('button');
       if (!button || !page.isConnected || !editable()) return;
       const { caseEdit, caseDelete } = button.dataset;
+      if (button.id === 'editTools') return editTools(tools);
       if (button.id === 'editGeneralRules') return editGeneral(book);
       if (caseEdit !== undefined) return editCase(book, Number(caseEdit));
       if (caseDelete !== undefined) {

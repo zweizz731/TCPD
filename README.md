@@ -16,7 +16,7 @@
 | 行動報名、截止時間、備選、名單順序、出席確認及同步 | `js/signups.js`、`js/supabase.js` |
 | 手動公告、名冊跑馬燈、人事異動公告、Discord 晉升公告 | `js/announcements.js`、`js/ticker.js`、`js/notices.js`、`js/promotions.js` |
 | 警用文件及獨立罰金計算器 | `js/documents.js`、`js/fines.js` |
-| 搶案規則、案件響應優先級及共通規則 | `js/robbery.js` |
+| 搶案規則、案件響應優先級、搶劫用具及共通規則 | `js/robbery.js` |
 | 權限與系統參數 | `js/permissions.js`、`js/settings.js` |
 | Supabase 公開連線設定、登入、同步 | `js/config.js`、`js/supabase.js` |
 | 歷史紀錄、備份復原、離線草稿 | `js/archives.js`、`js/images.js`、`js/offline.js` |
@@ -29,6 +29,8 @@
 新增模組時，在 `index.html` 的 `js/app.js` 前加入帶有 `defer data-tcpd` 的腳本標籤，依既有格式附上版本號，再到 `js/app.js` 接上模組。復原 ZIP 依 `data-tcpd` 清單下載並核對所有腳本。原有圖片清單順序對應雲端識別碼，圖片檔名中的 SHA-256 用於驗證備份。
 
 搶案規則沿用 `documents` 的編輯權限及備份格式。首次儲存時才建立 `tcpd-robbery-rules` 文件，其 `description` 依序存放定位字元分欄的案件表、空行及共通規則。表頭是儲存格式的一部分。空表表示案件已清空，只有缺少這份文件時才載入內建九案。優先級直接反向讀取案件表。
+
+搶劫用具首次儲存時建立獨立的 `tcpd-robbery-tools` 文件。`title` 為欄位標題，`description` 每行列一項用具，空行後為下方說明。未建立文件時顯示六項預設用具，手動刪除全部項目後會保留空清單。兩份文件都只在搶案規則頁面顯示。
 
 「領用&兌換表」沿用 `equipmentIssues`、`issuance` 權限與既有備份格式。新增時選擇裝備會建立領用表，輸入兌換物品名稱則建立「物品兌換表」。兌換表將名稱存入 `itemName`，使用 `other` 分類及 `exchange:<表格 ID>` 作為獨立的 `itemId`，不新增裝備或占用裝備清單的領用名額。編輯時保留表格種類及識別碼。
 

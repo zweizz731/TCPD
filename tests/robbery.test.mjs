@@ -11,7 +11,7 @@ function page() {
   const page = { isConnected: true };
   const view = { querySelector: () => page };
   const modal = { open: false, close() { modal.open = false; } };
-  const elements = { view, modal, mainAction: {}, modalForm: {} };
+  const elements = { view, modal, mainAction: {}, modalForm: {}, toolRows: {}, addTool: {} };
   const doc = { id: 'original', title: '原始文件', description: '保留', url: 'https://example.com/' };
   const shared = { active: 'robbery', data: { documents: [doc] }, authToken: 'test', edit: true };
   let submit;
@@ -31,13 +31,16 @@ function page() {
       },
     },
   };
-  const FormData = class { get(key) { return elements.modalForm[key] ?? ''; } };
+  const FormData = class {
+    get(key) { return elements.modalForm[key] ?? ''; }
+    getAll(key) { return elements.modalForm[key] ?? []; }
+  };
   runInNewContext(source + '\napp.core = createCore(app); app.documents = createDocuments(app); app.robbery = createRobbery(app);',
     { app, FormData, URL, document: { getElementById: id => elements[id] } });
   app.robbery.render();
   return {
     app, view, modal, shared,
-    click(dataset) { page.onclick({ target: { closest: () => ({ dataset }) } }); },
+    click(dataset, id) { page.onclick({ target: { closest: () => ({ dataset, id }) } }); },
     save(fields) { elements.modalForm = fields; submit(); },
     priority() {
       const list = view.innerHTML.match(/<ol role="list">([\s\S]*?)<\/ol>/)[1];
@@ -53,6 +56,62 @@ test('預設九案依反序列出案名，瀏覽時不寫入文件', () => {
   const p = page();
   assert.doesNotMatch(p.view.innerHTML, /由小到大|從小到大|case-order/);
   assert.deepEqual(p.priority(), ['洞穴金庫', '下水道搶劫', '珠寶店', '超市', '機場搶劫', '銀行分行', '便利店', '走私車', 'ATM']);
+  assert.equal(p.shared.data.documents.length, 1);
+});
+
+test('優先級下方顯示六項用具及自由裁量說明，開啟頁面不新增文件', () => {
+  const p = page();
+  const html = p.view.innerHTML;
+  assert.ok(html.indexOf('case-priority') < html.indexOf('case-tools'));
+  assert.ok(html.indexOf('case-tools') < html.indexOf('case-general'));
+  assert.match(html, /id="toolsHeading">搶劫用具<\/h2>/);
+  const list = html.split('class="panel case-tools"')[1].split('</section>')[0];
+  assert.deepEqual([...list.matchAll(/<li>(.*?)<\/li>/g)].map(m => m[1]),
+    ['金屬探測器', '訊號分析儀', '焊接器', '熱熔劑', '電線鉗', '搶劫萬能鑰匙']);
+  assert.ok(list.includes('看到可沒收，也可選擇不沒收 (屬於自由裁量範疇)'));
+  assert.equal(p.shared.data.documents.length, 1);
+});
+
+test('用具改名、增刪及清空可經 JSON 備份保留，和案件及共通規則分開存放', () => {
+  const p = page();
+  const update = fields => { p.click({}, 'editTools'); p.save(fields); };
+  const initial = p.priority();
+  const fields = { toolTitle: '新標題', tool: ['物品甲', ' 物品乙 '], toolNote: '說明一\n\n說明二' };
+  update(fields);
+  assert.deepEqual(p.priority(), initial);
+  const docs = () => p.shared.data.documents.filter(p.app.robbery.isRulebook);
+  assert.equal(docs().length, 1);
+  const tools = { ...docs()[0] };
+  assert.equal(tools.description, '物品甲\n物品乙\n\n說明一\n\n說明二');
+  p.app.robbery.addCase();
+  p.save({ name: '自訂案件', position: '0' });
+  assert.deepEqual({ ...docs()[0] }, tools);
+  const rules = { ...docs()[1] };
+  update({ ...fields, toolTitle: '只改標題' });
+  assert.equal(docs()[0].title, '只改標題');
+  update({ ...fields, tool: ['<新用具>'], toolNote: '<文字>' });
+  assert.match(p.view.innerHTML, /&lt;新用具&gt;/);
+  assert.match(p.view.innerHTML, /&lt;文字&gt;/);
+  assert.doesNotMatch(p.view.innerHTML, /物品乙/);
+  update({ ...fields, tool: [], toolNote: '' });
+  assert.match(p.view.innerHTML, /尚未新增用具/);
+  assert.doesNotMatch(p.view.innerHTML, /金屬探測器|case-tools-note/);
+  assert.deepEqual({ ...docs()[1] }, rules);
+  assert.deepEqual(p.priority(), [...initial, '自訂案件']);
+});
+
+test('用具標題不可空白，編輯時身分變更或進入唯讀預覽不得寫入', () => {
+  const p = page();
+  p.click({}, 'editTools');
+  assert.throws(() => p.save({ toolTitle: '   ' }), /請輸入標題/);
+  p.shared.accessEpoch = 1;
+  p.save({ toolTitle: '變更' });
+  p.modal.close();
+  p.shared.localPreview = true;
+  p.app.robbery.render();
+  p.click({}, 'editTools');
+  assert.equal(p.modal.open, false);
+  assert.doesNotMatch(p.view.innerHTML, /id="editTools"/);
   assert.equal(p.shared.data.documents.length, 1);
 });
 
@@ -116,5 +175,5 @@ test('權限變動後不提交開啟中的表單，也不能再開編輯視窗',
   p.click({ caseDelete: '0' });
   assert.equal(p.modal.open, false);
   assert.equal(p.shared.data.documents.length, 1);
-  assert.doesNotMatch(p.view.innerHTML, /data-case-edit|data-case-delete|editGeneralRules/);
+  assert.doesNotMatch(p.view.innerHTML, /data-case-edit|data-case-delete|editGeneralRules|editTools/);
 });
