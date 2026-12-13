@@ -1,4 +1,4 @@
-/* TCPD-V7.44 */
+/* TCPD-V7.45 */
 'use strict';
 
 // 帳戶登入、雲端同步及即時連線
@@ -455,11 +455,19 @@ const createSupabase = app => {
           payload => {
             if (generation === rtGeneration) rtSignal(payload.new?.revision);
           }
+        )
+        .on(
+          'postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'tcpd_signup_signal', filter: 'id=eq.1' },
+          payload => {
+            if (generation === rtGeneration) app.signups.signal(payload.new?.revision);
+          }
         );
       rtChannel.subscribe(status => {
         if (generation !== rtGeneration) return;
         if (status === 'SUBSCRIBED') {
           rtStatus('即時連線正常');
+          void app.signups.refresh();
           rtCatchup = true;
           void rtDrain();
         } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
@@ -615,6 +623,7 @@ const createSupabase = app => {
         return;
       }
       void pullCloud(true);
+      void app.signups.refresh();
     };
     $('cloudRetry').onclick = () => void flushCloud();
     $('cloudBackup').onclick = () => {

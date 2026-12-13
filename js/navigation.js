@@ -1,4 +1,4 @@
-/* TCPD-V7.44 */
+/* TCPD-V7.45 */
 'use strict';
 
 // 頁面切換、導覽與共用對話框
@@ -81,6 +81,7 @@ const createNavigation = app => {
       '遊戲內裝備領用登記 · 已領用警員名冊',
       '＋ 新增領用表',
     ],
+    signups: ['06B / OPERATION SIGN-UP', '行動報名', '輸入警編報名，額滿後依序列入備選。', '＋ 新增行動'],
     vehicles: ['07 / VEHICLE REGISTER', '警用車輛', '遊戲內警車圖鑑 · A、B、C、D 級車輛', '＋ 新增車輛'],
     uniform: ['03 / UNIFORM STANDARDS', '基礎警服', '警服規範 · 階級、性別、服裝編號及款式', '＋ 新增警服'],
     history: ['11 / AUDIT TRAIL', '歷史更動紀錄', '更動前後比對 · 依後台設定保留紀錄', ''],
@@ -189,6 +190,7 @@ const createNavigation = app => {
     if (shared.active === 'archives') app.archives.renderArchives();
     if (shared.active === 'equipment') app.equipment.renderEquipment();
     if (shared.active === 'issuance') app.issuance.renderIssues();
+    if (shared.active === 'signups') app.signups.render();
     if (shared.active === 'vehicles') app.vehicles.renderVehicles();
     if (shared.active === 'uniform') app.uniforms.renderUniform();
   }

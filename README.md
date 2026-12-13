@@ -13,6 +13,7 @@
 | 名冊、搜尋、個人檔案、日期與異動 | `js/roster.js`、`js/profile.js`、`js/personnel.js` |
 | 部門和警服 | `js/departments.js`、`js/uniforms.js` |
 | 裝備清單、領用表、車輛及共用編輯視窗 | `js/equipment.js`、`js/issuance.js`、`js/vehicles.js`、`js/catalog.js` |
+| 行動報名、備選、名單順序及同步 | `js/signups.js`、`js/supabase.js` |
 | 手動公告、名冊跑馬燈、人事異動公告、Discord 晉升公告 | `js/announcements.js`、`js/ticker.js`、`js/notices.js`、`js/promotions.js` |
 | 警用文件及獨立罰金計算器 | `js/documents.js`、`js/fines.js` |
 | 搶案規則、案件響應優先級及共通規則 | `js/robbery.js` |
@@ -28,6 +29,8 @@
 新增模組時，在 `index.html` 的 `js/app.js` 前加入帶有 `defer data-tcpd` 的腳本標籤，依既有格式附上版本號，再到 `js/app.js` 接上模組。復原 ZIP 依 `data-tcpd` 清單下載並核對所有腳本。原有圖片清單順序對應雲端識別碼，圖片檔名中的 SHA-256 用於驗證備份。
 
 搶案規則沿用 `documents` 的編輯權限及備份格式。首次儲存時才建立 `tcpd-robbery-rules` 文件，其 `description` 依序存放定位字元分欄的案件表、空行及共通規則。表頭是儲存格式的一部分。空表表示案件已清空，只有缺少這份文件時才載入內建九案。優先級直接反向讀取案件表。
+
+行動報名可由 `#signups` 直接開啟。集合時間使用臺灣時間。獨立的 `tcpd_signups` 函式核對在職警編，以每場行動的資料列鎖依序受理，在最後一席保留同一伺服器毫秒的並列。管理編輯附帶版本，避免蓋掉新報名。即時通知只傳 `tcpd_signup_signal` 的版號，收到後才讀取名單。報名資料不寫入人事資料或其備份，必須先安裝對應的 Supabase 函式與通知表。
 
 ## 本機檢查
 

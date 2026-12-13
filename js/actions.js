@@ -1,4 +1,4 @@
-/* TCPD-V7.44 */
+/* TCPD-V7.45 */
 'use strict';
 
 // 跨頁面操作及表單事件
@@ -18,6 +18,7 @@ const createActions = app => {
     $('mainAction').onclick = () => {
       if (!shared.isAdmin) return;
       if (shared.active === 'robbery') return app.robbery.addCase();
+      if (shared.active === 'signups') return app.signups.add();
       shared.active === 'officers'
         ? app.roster.officerModal()
         : shared.active === 'uniform' || app.uniforms.inDepartmentUniform()

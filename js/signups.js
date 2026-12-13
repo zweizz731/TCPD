@@ -1,0 +1,319 @@
+/* TCPD-V7.45 */
+'use strict';
+
+// 行動報名獨立同步，不透過整份名冊的儲存佇列。
+const createSignups = app => {
+  const { shared } = app;
+  const { $, esc } = app.core;
+  const { openModal, fieldError, notify, empty } = app.navigation;
+  const active = () => shared.active === 'signups' && !shared.offlineMode;
+  const canManage = () => active() && shared.isAdmin && !!shared.authToken;
+  const capacity = event => event.slots + event.reserve;
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Taipei', hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
+    second: '2-digit', fractionalSecondDigits: 3,
+  });
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' });
+  const badgeAttrs = 'inputmode="numeric" required maxlength="3" pattern="[1-9][0-9]{2}" title="請輸入 100 至 999 的警編" autocomplete="off"';
+  let revision = -1, events = [], reading = false, readAgain = false;
+  const pending = new Set();
+
+  function rpc(op, args, token) {
+    return app.supabase.cloudRPC('tcpd_signups', { op, args }, token);
+  }
+
+  function apply(data) {
+    if (data.revision < revision) return;
+    if (active() && $('signupWarning')) $('signupWarning').hidden = true;
+    if (data.events && data.revision > revision) {
+      revision = data.revision;
+      events = data.events;
+      if (active()) draw();
+    }
+  }
+
+  async function refresh() {
+    if (!active() || document.hidden) return;
+    if (reading) {
+      readAgain = true;
+      return;
+    }
+    reading = true;
+    try {
+      apply(await rpc('list', { since: revision }));
+    } catch {
+      if (active() && $('signupWarning')) {
+        $('signupWarning').hidden = false;
+        if (revision < 0) $('signupList').textContent = '';
+      }
+    } finally {
+      reading = false;
+      if (readAgain) {
+        readAgain = false;
+        void refresh();
+      }
+    }
+  }
+
+  function signal(next) {
+    if (Number(next) > revision) void refresh();
+  }
+
+  function bindEvents() {
+    // 只在報名頁可見時補讀版號，避免重新連線期間漏掉通知。
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    setInterval(refresh, 5000);
+  }
+
+  function render() {
+    $('mainAction').hidden = !canManage();
+    if (!active()) {
+      $('view').innerHTML = '<p class="notice">請連上雲端後再開啟行動報名。</p>';
+      return;
+    }
+    if (!$('signupList')) {
+      $('view').innerHTML = `<div id="signupWarning" class="notice" role="alert" hidden>
+        報名資料暫時無法同步，請檢查連線。 <button class="small" type="button">重新讀取</button>
+        </div><div id="signupList">正在讀取行動…</div>`;
+      $('signupWarning').querySelector('button').onclick = refresh;
+    }
+    draw();
+    void refresh();
+  }
+
+  function status(event, i) {
+    const cap = capacity(event);
+    const tied = event.entries.length > cap && i >= cap - 1;
+    const bench = Math.min(i + 1, cap) > event.slots;
+    return `<span class="signup-state ${tied ? 'tied' : bench ? 'reserve' : ''}">${bench ? '備選' : '正取'}${tied ? '並列' : ''}</span>`;
+  }
+
+  function roster(event) {
+    if (!event.entries.length) return '<p class="signup-empty">尚無人報名</p>';
+    const rows = event.entries.map((p, i) => {
+      const day = date.format(p.ms).replaceAll('-', '/');
+      return `<tr><td>${Math.min(i + 1, capacity(event))}</td>
+        <td><span class="idtext">${esc(p.number)}</span> <strong>${esc(p.name)}</strong></td>
+        <td>${status(event, i)}</td>
+        <td><time datetime="${new Date(p.ms).toISOString()}"><span>${day.slice(5)}</span> ${clock.format(p.ms)}</time></td></tr>`;
+    }).join('');
+    return `<table class="signup-roster" aria-label="${esc(event.title)} 報名順序">
+      <thead><tr><th>順位</th><th>警編 / 姓名</th><th>狀態</th><th>報名時間</th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+  }
+
+  function details(event) {
+    const n = event.entries.length, cap = capacity(event);
+    const openings = cap - n, main = Math.min(event.slots, n);
+    const label = openings <= 0 ? '報名已滿' : n < event.slots ? '正取剩 ' + (event.slots - n) + ' 人' : '備選剩 ' + openings + ' 人';
+    const [day, time] = event.meeting.split('T');
+    return `<header class="panel-head">
+      <h2>${esc(event.title)}</h2>
+      <span class="signup-remaining ${openings <= 0 ? 'full' : ''}">${label}</span>
+      ${canManage() ? '<div class="actions"><button class="small" data-signup-edit>編輯</button><button class="small danger" data-signup-delete>刪除</button></div>' : ''}
+      </header>
+      <dl class="signup-details">
+        <div><dt>集合時間（臺灣）</dt><dd>${esc(day.replaceAll('-', '/'))} <b>${esc(time)}</b></dd></div>
+        <div><dt>集合地點</dt><dd>${esc(event.place)}</dd></div>
+        <div><dt>預計人數</dt><dd><b>${main}</b> / ${event.slots} 人</dd></div>
+        <div><dt>預留備選</dt><dd><b>${Math.min(n - main, event.reserve)}</b> / ${event.reserve} 人</dd></div>
+      </dl>`;
+  }
+
+  function makeCard(id) {
+    const card = document.createElement('article');
+    card.dataset.event = id;
+    card.className = 'panel signup-card';
+    card.innerHTML = `<div class="signup-info"></div>
+      <form class="signup-join">
+        <label>警編<input ${badgeAttrs} placeholder="輸入警編" name="badge" enterkeyhint="send"></label>
+        <button class="primary" type="submit">報名</button>
+      </form><div class="signup-rows"></div>`;
+    card.querySelector('form').onsubmit = e => {
+      e.preventDefault();
+      void join(id, e.currentTarget);
+    };
+    return card;
+  }
+
+  // 只更新有變動的場次，保留正在輸入的警編、焦點及手機鍵盤。
+  function draw() {
+    const root = $('signupList');
+    if (!root || revision < 0) return;
+    if (!events.length) {
+      root.innerHTML = '<div class="panel">' + empty('目前沒有行動', '') + '</div>';
+      return;
+    }
+    const cards = new Map([...root.children].map(card => [card.dataset.event, card]));
+    if (!cards.size) root.textContent = '';
+    events.forEach((event, index) => {
+      const card = cards.get(event.id) || makeCard(event.id);
+      cards.delete(event.id);
+      if (root.children[index] !== card) root.insertBefore(card, root.children[index] || null);
+      const key = event.version + '/' + canManage();
+      if (card.dataset.version !== key) {
+        card.dataset.version = key;
+        card.querySelector('.signup-info').innerHTML = details(event);
+        card.querySelector('.signup-rows').innerHTML = roster(event);
+        if (canManage()) {
+          card.querySelector('[data-signup-edit]').onclick = () => editor(event);
+          card.querySelector('[data-signup-delete]').onclick = () => remove(event);
+        }
+      }
+      const form = card.querySelector('form');
+      form.hidden = event.entries.length >= capacity(event);
+      form.querySelector('button').disabled = pending.has(event.id);
+      form.elements.badge.readOnly = pending.has(event.id);
+    });
+    cards.forEach(card => card.remove());
+  }
+
+  function message(error) {
+    if (error.code === 'P0001' || error.code === '42501') return error.message;
+    if (error.code === '22008') return '請確認集合日期與時間。';
+    return '無法確認操作結果，請先核對最新名單。';
+  }
+
+  async function join(id, form) {
+    if (!active() || pending.has(id) || form.hidden) return;
+    const input = form.elements.badge;
+    const number = input.value.trim();
+    pending.add(id);
+    draw();
+    try {
+      const data = await rpc('join', { id, number });
+      input.value = '';
+      apply(data);
+      notify(`警編 ${number} 報名成功，順位第 ${data.position} 名。`);
+    } catch (error) {
+      notify(message(error));
+      void refresh();
+    } finally {
+      pending.delete(id);
+      if (active()) draw();
+    }
+  }
+
+  // 開啟時保留每場的版號，伺服器會拒絕覆蓋後來加入的報名。
+  function manageModal(title, html, label, op, payload, success) {
+    if (!canManage()) return;
+    const submit = async () => {
+      if (!canManage() || $('modalSave').disabled) return;
+      const args = payload();
+      if (!args) return;
+      $('modalSave').disabled = true;
+      try {
+        apply(await rpc(op, args, shared.authToken));
+        if (shared.submitHandler === submit) $('modal').close();
+        notify(success);
+      } catch (error) {
+        if (shared.submitHandler === submit && $('modal').open) fieldError(message(error));
+        else notify(message(error));
+        void refresh();
+      } finally {
+        if (shared.submitHandler === submit) $('modalSave').disabled = false;
+      }
+    };
+    openModal('TCPD / OPERATION SIGN-UP', title, html, submit, label);
+  }
+
+  function remove(event) {
+    manageModal('刪除行動', `<p>確定刪除「${esc(event.title)}」及其 ${event.entries.length} 筆報名紀錄？</p>`,
+      '確認刪除', 'delete', () => ({ id: event.id, version: event.version }), '行動已刪除。');
+  }
+
+  function timeOptions(count, current) {
+    return Array.from({ length: count }, (_, i) => {
+      const value = String(i).padStart(2, '0');
+      return `<option ${value === current ? 'selected' : ''}>${value}</option>`;
+    }).join('');
+  }
+
+  function editor(event) {
+    if (!canManage()) return;
+    const [day, time] = (event?.meeting || 'T20:00').split('T');
+    const [hour, minute] = time.split(':');
+    const entries = (event?.entries || []).map(p => ({ ...p }));
+    const html = `<div class="signup-fields">
+      <label class="field">標題<input id="signupTitle" required maxlength="100" value="${esc(event?.title)}" placeholder="輸入行動名稱"></label>
+      <div class="signup-time"><label class="field">集合日期<input id="signupDay" type="date" required value="${esc(day)}" max="9999-12-31"></label>
+        <div>集合時間（24 小時制）<div class="signup-hm">
+          <select aria-label="集合小時" id="signupHour">${timeOptions(24, hour)}</select>：
+          <select aria-label="集合分鐘" id="signupMinute">${timeOptions(60, minute)}</select>
+        </div></div>
+      </div>
+      <label class="field">集合地點<input id="signupPlace" required maxlength="160" value="${esc(event?.place)}" placeholder="輸入集合地點"></label>
+      <div class="signup-counts">
+        <label class="field">預計人數（人）<input type="number" inputmode="numeric" required min="1" max="999" id="signupSlots" value="${event?.slots ?? ''}" placeholder="1–999"></label>
+        <label class="field">預留備選（人）<input type="number" inputmode="numeric" required min="0" max="999" id="signupReserve" value="${event?.reserve ?? 0}"></label>
+      </div>
+      ${entries.length ? '<section><h3>報名順序</h3><p class="muted">用箭頭調整順位，修改警編可更換人選。儲存後生效。</p><div id="signupOrder"></div></section>' : ''}
+      </div>`;
+
+    function payload() {
+      const args = {
+        title: $('signupTitle').value.trim(), place: $('signupPlace').value.trim(),
+        meeting: $('signupDay').value + 'T' + $('signupHour').value + ':' + $('signupMinute').value,
+        slots: Number($('signupSlots').value), reserve: Number($('signupReserve').value),
+      };
+      if (!args.title || !args.place) return fieldError('請輸入行動名稱和集合地點。');
+      if (event) {
+        if (new Set(entries.map(p => p.number)).size !== entries.length) return fieldError('警編不可重複。');
+        if (entries.length > capacity(args) && capacity(args) < capacity(event))
+          return fieldError('縮減名額前請先調整報名名單。');
+        const removed = event.entries.length - entries.length;
+        if (removed && !confirm(`確定移除 ${removed} 筆報名紀錄並儲存？`)) return;
+        args.id = event.id;
+        args.version = event.version;
+        args.entries = entries.map(({ id, number }) => ({ id, number }));
+      }
+      return args;
+    }
+
+    manageModal(event ? '編輯行動' : '新增行動', html, event ? '儲存' : '建立行動',
+      event ? 'edit' : 'create', payload, event ? '行動與名單已更新。' : '行動已建立。');
+    if (!entries.length) return;
+    const order = $('signupOrder');
+
+    function drawOrder() {
+      const cap = Number($('signupSlots').value) + Number($('signupReserve').value);
+      order.innerHTML = entries.map((p, i) => `<div class="signup-order-row">
+        <strong>${cap ? Math.min(i + 1, cap) : i + 1}</strong>
+        <input ${badgeAttrs} value="${esc(p.number)}" aria-label="第 ${i + 1} 筆警編">
+        <span></span>
+        <button type="button" data-move="-1" aria-label="上移第 ${i + 1} 筆" ${i ? '' : 'disabled'}>↑</button>
+        <button type="button" data-move="1" aria-label="下移第 ${i + 1} 筆" ${i + 1 === entries.length ? 'disabled' : ''}>↓</button>
+        <button type="button" class="danger" data-move="0">移除</button>
+      </div>`).join('') || '<p class="muted">名單已清空，取消編輯可還原。</p>';
+      order.querySelectorAll('.signup-order-row').forEach((row, i) => {
+        const input = row.querySelector('input');
+        input.oninput = () => {
+          const p = entries[i];
+          p.number = input.value;
+          const original = event.entries.find(item => item.id === p.id);
+          const officer = original.number === p.number ? original : shared.data.officers.find(
+            o => String(o.number) === p.number && !app.personnel.isFormer(o)
+          );
+          row.querySelector('span').textContent = officer?.name || '待核對';
+        };
+        input.oninput();
+        row.querySelectorAll('button').forEach(button => {
+          button.onclick = () => {
+            const delta = Number(button.dataset.move);
+            const [person] = entries.splice(i, 1);
+            if (delta) entries.splice(i + delta, 0, person);
+            drawOrder();
+            const moved = order.children[i + delta];
+            moved?.scrollIntoView({ block: 'nearest' });
+            moved?.querySelector(`[data-move="${delta}"]:enabled`)?.focus({ preventScroll: true });
+          };
+        });
+      });
+    }
+    $('signupSlots').oninput = $('signupReserve').oninput = drawOrder;
+    drawOrder();
+  }
+
+  return Object.freeze({ render, refresh, signal, bindEvents, add: () => editor() });
+};
