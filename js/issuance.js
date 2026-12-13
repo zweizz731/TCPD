@@ -1,4 +1,4 @@
-/* TCPD-V7.49 */
+/* TCPD-V7.50 */
 'use strict';
 
 // 領用與兌換表及人員勾選
@@ -14,6 +14,9 @@ const createIssuance = app => {
   const isExchange = r => r.category === 'other' && r.itemId === exchangeId(r.id);
   const visibleRegister = r => isExchange(r) || app.equipment.isWeaponIssue(r);
   const registerTitle = r => isExchange(r) ? '物品兌換表' : '領用表';
+  const validQuantity = n => Number.isSafeInteger(n) && n > 0;
+  // 舊表只有勾選名單，未記載數量的警員按每人一件計算。
+  const quantityOf = (r, id) => Object.hasOwn(r?.quantities ?? {}, id) ? r.quantities[id] : 1;
 
   function validateIssues(list, officerIds) {
     if (list === undefined) return [];
@@ -41,13 +44,22 @@ const createIssuance = app => {
         throw Error('領用或兌換紀錄無效或重複。');
       ids.add(r.id);
       items.add(r.itemId);
-      return {
+      const record = {
         id: r.id,
         itemId: r.itemId,
         itemName: r.itemName.trim(),
         category: app.equipment.equipmentCategory({ name: r.itemName, category: r.category }),
         officerIds: r.officerIds.slice(),
       };
+      if (r.quantities !== undefined) {
+        if (!r.quantities || typeof r.quantities !== 'object' || Array.isArray(r.quantities))
+          throw Error('領用或兌換數量格式無效。');
+        const entries = Object.entries(r.quantities);
+        if (entries.some(([id, n]) => !r.officerIds.includes(id) || !validQuantity(n)))
+          throw Error('領用或兌換數量須對應已登記的警員，且為正整數。');
+        record.quantities = Object.fromEntries(entries);
+      }
+      return record;
     });
   }
 
@@ -63,22 +75,24 @@ const createIssuance = app => {
     const exchange = isExchange(r);
     const item = exchange ? null : shared.data.equipmentItems.find(x => x.id === r.itemId);
     const label = exchange ? '兌換' : '領用';
+    const total = officers.reduce((sum, o) => sum + BigInt(quantityOf(r, o.id)), 0n);
     const heading = exchange
       ? `<h3>物品兌換表</h3><strong class="exchange-name">${esc(r.itemName)}</strong>`
       : `<h3>${esc(item?.name ?? r.itemName)}</h3>${!item ? '<span class="sub record-category">物品已自裝備清單移除 · 保留原領用紀錄</span>' : ''}`;
     const rows = officers.map(o => `<tr>
       <td><strong>${esc(o.name)}</strong>${app.personnel.englishNameLine(o)}${app.personnel.isFormer(o) ? '<span class="issue-former">離職／革職</span>' : ''}</td>
       <td class="idtext">${esc(o.number)}</td>
+      <td class="issue-amount">${quantityOf(r, o.id)}</td>
       <td>${esc(ranks[o.rank][0])}<span class="english">${esc(ranks[o.rank][1])}</span></td>
     </tr>`).join('');
     return `<article class="issue-card">
       <div class="issue-card-head">
         <div class="equip-label">${item ? app.equipment.equipmentImage(item) : ''}<div>${heading}</div></div>
-        <div class="actions"><span class="issue-count">已${label} ${officers.length} 人</span>
+        <div class="actions"><div class="issue-summary"><span class="issue-count">已${label} ${officers.length} 人</span><span class="issue-total">共 ${total} 件</span></div>
           ${shared.isAdmin ? `<button class="small" data-action="issue-edit" data-id="${esc(r.id)}">編輯${label}表</button><button class="small danger" data-action="issue-delete" data-id="${esc(r.id)}">刪除表格</button>` : ''}
         </div>
       </div>
-      ${rows ? `<div class="table-wrap"><table><thead><tr><th>警員姓名</th><th>警員編號</th><th>職位</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      ${rows ? `<div class="table-wrap"><table><thead><tr><th>警員姓名</th><th>警員編號</th><th class="issue-amount">數量</th><th>職位</th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<p class="issue-empty">目前無已${label}警員。</p>`}
     </article>`;
   }
@@ -134,13 +148,30 @@ const createIssuance = app => {
       rows: [...section.querySelectorAll('.issue-choice')].map(row => ({
         row,
         box: row.querySelector('[data-issue-officer]'),
+        input: row.querySelector('[data-issue-qty]'),
         active: section.dataset.issueGroup === 'active',
       })),
     }));
     const rows = groups.flatMap(group => group.rows);
-    // 搜尋只隱藏不符合的列，保留其他搜尋結果已勾選的警員。
+    const quantityError = '數量請填寫 1 以上的整數。';
+    function readQuantity(input) {
+      const value = input.value.normalize('NFKC').trim();
+      return /^\d+$/.test(value) && validQuantity(Number(value)) ? Number(value) : null;
+    }
+    // 搜尋只隱藏不符合的列，合計仍包含其他搜尋結果已勾選的警員。
     function updateSelection() {
-      $('issueSelectedCount').textContent = `已勾選 ${rows.filter(x => x.box.checked).length} 人`;
+      let count = 0, total = 0n, invalid = false;
+      for (const { box, input } of rows) {
+        input.disabled = !box.checked;
+        const n = box.checked ? readQuantity(input) : 0;
+        input.setAttribute('aria-invalid', String(n === null));
+        if (box.checked) count++;
+        if (n === null) invalid = true;
+        else total += BigInt(n);
+      }
+      $('issueSelectedCount').textContent = `已勾選 ${count} 人`;
+      $('issueSelectedTotal').textContent = invalid ? '請確認數量' : `共 ${total} 件`;
+      if (!invalid && $('formError')?.textContent === quantityError) $('formError').hidden = true;
       all.disabled = !rows.some(x => !x.row.hidden && x.active && !x.box.checked);
       none.disabled = !rows.some(x => !x.row.hidden && x.box.checked);
     }
@@ -185,8 +216,23 @@ const createIssuance = app => {
     };
     all.onclick = () => selectVisible(true);
     none.onclick = () => selectVisible(false);
-    picker.onchange = updateSelection;
+    picker.oninput = updateSelection;
     filterRows();
+    return () => {
+      const selected = new Map();
+      for (const { box, input, row } of rows) {
+        if (!box.checked) continue;
+        const n = readQuantity(input);
+        if (n === null) {
+          if (row.hidden) clear.click();
+          input.focus();
+          input.scrollIntoView({ block: 'center' });
+          return fieldError(quantityError);
+        }
+        selected.set(box.value, n);
+      }
+      return selected;
+    };
   }
 
   function issueModal(id) {
@@ -208,7 +254,13 @@ const createIssuance = app => {
       .filter(o => selected.has(o.id) && !issueEligible(o))
       .sort(officerSort);
     const choice = o =>
-      `<label class="issue-choice" data-issue-search="${esc(issueSearchText([app.personnel.fullName(o), o.number, ranks[o.rank][0]].join(' ')))}"><input type="checkbox" data-issue-officer value="${esc(o.id)}" ${selected.has(o.id) ? 'checked' : ''}><span class="idtext">${esc(o.number)}</span><span class="issue-person"><strong>${esc(o.name)}</strong>${app.personnel.englishNameLine(o)}</span><span class="issue-rank">${esc(ranks[o.rank][0])}${app.personnel.isFormer(o) ? '<br>已離職' : ''}</span></label>`;
+      `<div class="issue-choice" data-issue-search="${esc(issueSearchText([app.personnel.fullName(o), o.number, ranks[o.rank][0]].join(' ')))}">
+        <label class="issue-selector"><input type="checkbox" data-issue-officer value="${esc(o.id)}" ${selected.has(o.id) ? 'checked' : ''}>
+          <span class="idtext">${esc(o.number)}</span><span class="issue-person"><strong>${esc(o.name)}</strong>${app.personnel.englishNameLine(o)}</span>
+          <span class="issue-rank">${esc(ranks[o.rank][0])}${app.personnel.isFormer(o) ? '<br>已離職' : ''}</span>
+        </label>
+        <label class="issue-qty">數量<input data-issue-qty type="text" inputmode="numeric" autocomplete="off" aria-label="${esc(o.number)} ${esc(o.name)} 數量" value="${quantityOf(r, o.id)}"></label>
+      </div>`;
     const group = (kind, title, list) =>
       `<section data-issue-group="${kind}"><div class="issue-picker-title">${title} · <span data-issue-count></span> 人</div>${list.map(choice).join('')}</section>`;
     const current = r?.itemId ?? items[0]?.id;
@@ -229,7 +281,7 @@ const createIssuance = app => {
       `<div class="issue-fields">${catalogField}${exchangeField}</div>
  ${!r ? `<p class="sub">${hasCatalog ? '輸入名稱會建立物品兌換表，留空則建立所選裝備的領用表。' : '目前沒有可選的領用裝備，輸入物品名稱即可建立兌換表。'}</p>` : ''}
  ${hasCatalog ? '<div class="issue-item-preview" id="issuePreview"></div>' : ''}
- <div class="split"><label for="issueSearch"><strong>搜尋警員</strong></label><span class="issue-count" id="issueSelectedCount" aria-live="polite"></span></div>
+ <div class="split"><label for="issueSearch"><strong>搜尋警員</strong></label><div class="issue-summary" aria-live="polite"><span class="issue-count" id="issueSelectedCount"></span><span class="issue-total" id="issueSelectedTotal"></span></div></div>
  <div class="issue-searchbar">
   <input id="issueSearch" placeholder="警員姓名、英文簡稱或警編" autocomplete="off" aria-controls="issuePicker">
   <button type="button" class="small" id="issueClear">清除搜尋</button>
@@ -244,7 +296,7 @@ const createIssuance = app => {
   ${prior.length ? group('prior', '原已登記，狀態已變更', prior) : ''}
   <div id="issueNoResults" hidden></div>
  </div>
- <p class="sub">可分次搜尋並勾選警員，清除搜尋會保留勾選。儲存後仍可編輯名單。</p>
+ <p class="sub">勾選後可填寫數量，預設為 1，請輸入正整數。切換搜尋會保留勾選與數量。</p>
  ${hiddenIds.length ? `<p class="sub">另有 ${hiddenIds.length} 筆警監以上的既有紀錄已隱藏，儲存時仍會保留。</p>` : ''}`,
       () => {
         if (!can('issuance') || epoch !== shared.accessEpoch) return;
@@ -258,17 +310,20 @@ const createIssuance = app => {
           return fieldError(`請選擇「${category}」的裝備。`);
         if (shared.data.equipmentIssues.some(x => x.id !== id && x.itemId === itemId))
           return fieldError('此裝備已建立領用表。');
-        const officerIds = [...$('issuePicker').querySelectorAll('[data-issue-officer]:checked')]
-          .map(b => b.value)
-          .filter(oid =>
-            shared.data.officers.some(o => o.id === oid && (issueEligible(o) || selected.has(oid)))
-          );
+        const amounts = readSelection();
+        if (!amounts) return;
+        for (const oid of amounts.keys()) {
+          if (!shared.data.officers.some(o => o.id === oid && (issueEligible(o) || selected.has(oid))))
+            amounts.delete(oid);
+        }
+        for (const oid of hiddenIds) amounts.set(oid, quantityOf(r, oid));
         const entry = {
           id: recordId,
           itemId,
           itemName: name || (item?.name ?? r.itemName),
           category: name ? 'other' : 'weapon',
-          officerIds: [...new Set([...hiddenIds, ...officerIds])],
+          officerIds: [...amounts.keys()],
+          quantities: Object.fromEntries(amounts),
         };
         if (r) Object.assign(r, entry);
         else shared.data.equipmentIssues.push(entry);
@@ -293,7 +348,7 @@ const createIssuance = app => {
     if (select) select.onchange = preview;
     if (input) input.oninput = preview;
     preview();
-    bindIssuePicker();
+    const readSelection = bindIssuePicker();
   }
 
   renderIssues = app.permissions.readonlyRender(renderIssues, 'issuance');

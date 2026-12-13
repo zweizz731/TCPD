@@ -11,7 +11,8 @@ function setup(items = []) {
   const fields = { view: {}, modalTitle: {} };
   const app = {
     shared,
-    seeds: { ranks: [] },
+    seeds: { ranks: { 5: ['警員', 'Officer'] } },
+    personnel: { isFormer: () => false, englishNameLine: () => '' },
     core: { $: id => fields[id], esc: String, uid: () => 'r' + data.equipmentIssues.length },
     permissions: { can: key => shared.isAdmin && key === 'issuance', readonlyRender: fn => fn },
     equipment: {
@@ -85,4 +86,34 @@ test('空清單仍可建兌換表，改名保留識別碼且不接受空白，�
   shared.accessEpoch++;
   shared.submit();
   assert.equal(data.equipmentIssues.length, 1);
+});
+
+test('舊表預設每人一件，新表逐人計算且只加總表內顯示的警員', () => {
+  const { api, fields, data } = setup();
+  data.officers = [
+    { id: 'a', name: '小安', number: '101', rank: 5 },
+    { id: 'b', name: '小明', number: '102', rank: 5 },
+    { id: 'c', name: '小林', number: '103', rank: 1 },
+  ];
+  const ids = new Set(['a', 'b', 'c']);
+  const old = { id: 'r', itemId: 'catalog', itemName: '活動識別證', category: 'weapon', officerIds: [...ids] };
+  const exchange = {
+    ...old, id: 'x', itemId: 'exchange:x', category: 'other', quantities: { a: 3, b: 7, c: 9 },
+  };
+  data.equipmentIssues = api.validateIssues([old, exchange], ids);
+  assert.deepEqual(JSON.parse(JSON.stringify(data.equipmentIssues)), [old, exchange]);
+  api.renderIssues();
+  assert.deepEqual(fields.view.innerHTML.match(/共 \d+ 件/g), ['共 2 件', '共 10 件']);
+  assert.deepEqual([...fields.view.innerHTML.matchAll(/<td class="issue-amount">(\d+)/g)].map(m => m[1]),
+    ['1', '1', '3', '7']);
+});
+
+test('匯入與同步時拒絕無效數量和未勾選警員的數量', () => {
+  const { api } = setup();
+  const record = { id: 'x', itemId: 'exchange:x', itemName: '徽章', category: 'other', officerIds: ['a'] };
+  const ids = new Set(['a', 'b']);
+  for (const quantities of [null, [], 1, { b: 1 }, { a: 0 }, { a: -1 }, { a: 1.2 }, { a: '2' },
+    { a: Number.MAX_SAFE_INTEGER + 1 }]) {
+    assert.throws(() => api.validateIssues([{ ...record, quantities }], ids), /數量/);
+  }
 });

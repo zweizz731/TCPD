@@ -1,4 +1,4 @@
-/* TCPD-V7.49 */
+/* TCPD-V7.50 */
 'use strict';
 
 // 跨頁面操作及表單事件
@@ -267,9 +267,10 @@ const createActions = app => {
                 () => {
                   if (!can('permanent_delete')) return;
                   shared.data.officers = shared.data.officers.filter(x => x.id !== id);
-                  shared.data.equipmentIssues.forEach(
-                    r => (r.officerIds = r.officerIds.filter(x => x !== id))
-                  );
+                  shared.data.equipmentIssues.forEach(r => {
+                    r.officerIds = r.officerIds.filter(x => x !== id);
+                    if (r.quantities) delete r.quantities[id];
+                  });
                   commit('已永久刪除歷史檔案');
                 }
               );
