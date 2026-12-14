@@ -1,4 +1,4 @@
-/* TCPD-V7.56 */
+/* TCPD-V7.57 */
 'use strict';
 
 // 帳戶登入、雲端同步及即時連線
@@ -17,6 +17,49 @@ const createSupabase = app => {
   let loginAttempt = 0;
 
   const authHeaders = () => ({ apikey: app.config.AUTH_KEY, 'Content-Type': 'application/json' });
+
+  // 新增的登入沿用單一密碼欄。內部帳號與後端使用相同規格，不需要下載帳號清單。
+  async function standardAccount(password) {
+    const bytes = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', bytes.encode(password), 'PBKDF2', false, ['deriveBits']);
+    const id = await crypto.subtle.deriveBits({
+      name: 'PBKDF2', hash: 'SHA-256', iterations: 600000,
+      salt: bytes.encode('tcpd/standard/v1/' + new URL(app.config.AUTH_URL).hostname),
+    }, key, 160);
+    const hex = Array.from(new Uint8Array(id), n => n.toString(16).padStart(2, '0')).join('');
+    return 'tcpd-' + hex + '@example.invalid';
+  }
+
+  async function* loginAccounts(password) {
+    yield* ADMIN_ACCOUNTS;
+    if (validNewPassword(password) && crypto.subtle) yield await standardAccount(password);
+  }
+
+  function validNewPassword(password) {
+    return /^[!-~]{12,72}$/.test(password) && /[a-z]/i.test(password) && /[0-9]/.test(password);
+  }
+
+  async function addStandardPassword(password) {
+    if (!fullAdmin() || !shared.authToken || shared.offlineMode || shared.localPreview)
+      throw Error('請重新登入後再試。');
+    if (!validNewPassword(password)) throw Error('請確認密碼格式。');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    try {
+      const url = new URL('/functions/v1/tcpd-add-admin', app.config.AUTH_URL);
+      const response = await fetch(url, {
+        method: 'POST', headers: { ...authHeaders(), Authorization: 'Bearer ' + shared.authToken },
+        body: JSON.stringify({ password }), cache: 'no-store', redirect: 'error', signal: controller.signal,
+      });
+      if (response.status === 409) throw Error('這組密碼已使用，請換一組。');
+      if ([401, 403].includes(response.status)) throw Error('請重新登入後再試。');
+      if (response.status === 422) throw Error('請換一組較難猜測的密碼。');
+      if (response.status === 429) throw Error('操作過於頻繁，請稍後再試。');
+      if (!response.ok || (await response.json()).created !== true) throw Error('無法完成新增，請稍後再試。');
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
 
   async function revokeAuth(token) {
     if (token) {
@@ -72,6 +115,7 @@ const createSupabase = app => {
     $('importFile').value = '';
     $('offlineFile').value = '';
     $('permissionDialog')?.remove();
+    $('addPasswordDialog')?.close();
     $('systemSettingsDialog')?.remove();
     $('tickerDialog')?.close();
     shared.selectedHistory = null;
@@ -523,7 +567,7 @@ const createSupabase = app => {
       let token = null;
       try {
         let result = null;
-        for (const email of ADMIN_ACCOUNTS) {
+        for await (const email of loginAccounts(password)) {
           if (attempt !== loginAttempt || !$('loginDialog').open) return;
           const response = await fetch(app.config.AUTH_URL + '/token?grant_type=password', {
             method: 'POST',
@@ -673,6 +717,8 @@ const createSupabase = app => {
   }
 
   return Object.freeze({
+    validNewPassword,
+    addStandardPassword,
     cloudRPC,
     cloudStatus,
     editingNow,

@@ -1,4 +1,4 @@
-/* TCPD-V7.56 */
+/* TCPD-V7.57 */
 'use strict';
 
 // 角色權限、操作檢查及權限設定
@@ -99,6 +99,74 @@ const createPermissions = app => {
 
   const restrictedArchiveActions = new Set(['import', 'reset']);
 
+  function openPasswordForm(parent) {
+    if (!parent.open || !fullAdmin() || !shared.authToken || shared.offlineMode || shared.localPreview ||
+        $('addPasswordDialog')) return;
+    const epoch = shared.accessEpoch;
+    const dlg = document.createElement('dialog');
+    dlg.id = 'addPasswordDialog';
+    dlg.setAttribute('aria-labelledby', 'addPasswordTitle');
+    dlg.innerHTML = `<form autocomplete="off">
+      <header class="dialog-head"><h2 id="addPasswordTitle">新增${esc(roleNames.standard)}密碼</h2></header>
+      <div class="dialog-body">
+        <p>新增一組「${esc(roleNames.standard)}」登入密碼，原有密碼會保留。</p>
+        <label class="field">新密碼<input type="password" name="password" required autocomplete="new-password" autocapitalize="none" spellcheck="false" aria-describedby="passwordGuide"></label>
+        <p class="sub" id="passwordGuide">12 至 72 個半形字元，須包含英文字母與數字，不含空白。英文字母不分大小寫。</p>
+        <label class="field">確認新密碼<input type="password" name="repeat" required autocomplete="new-password" autocapitalize="none" spellcheck="false"></label>
+        <p class="error" id="addPasswordError" role="alert" hidden></p>
+      </div>
+      <footer class="dialog-foot"><button type="button">取消</button><button type="submit" class="primary">確認新增</button></footer>
+    </form>`;
+    document.body.append(dlg);
+    const form = dlg.querySelector('form'), first = form.elements.password, repeat = form.elements.repeat;
+    const submit = form.querySelector('[type="submit"]'), cancel = form.querySelector('[type="button"]');
+    const error = $('addPasswordError');
+    const current = () => parent.open && dlg.open && epoch === shared.accessEpoch &&
+      fullAdmin() && shared.authToken && !shared.offlineMode && !shared.localPreview;
+    const fail = message => {
+      error.textContent = message;
+      error.hidden = false;
+    };
+    cancel.onclick = () => dlg.close();
+    dlg.oncancel = e => { if (submit.disabled) e.preventDefault(); };
+    dlg.onclose = () => {
+      form.reset();
+      dlg.remove();
+    };
+    form.oninput = () => { error.hidden = true; };
+    form.onsubmit = async e => {
+      e.preventDefault();
+      if (!current() || submit.disabled) return;
+      const password = first.value.toLowerCase();
+      if (!app.supabase.validNewPassword(password)) {
+        first.focus();
+        return fail('請輸入 12 至 72 個英數字或符號，須包含英文字母及數字。');
+      }
+      if (first.value !== repeat.value) {
+        repeat.select();
+        return fail('兩次輸入的密碼不一致。');
+      }
+      error.hidden = true;
+      submit.disabled = cancel.disabled = first.disabled = repeat.disabled = true;
+      submit.textContent = '新增中…';
+      form.reset();
+      try {
+        await app.supabase.addStandardPassword(password);
+        if (!current()) return;
+        dlg.close();
+        $('permissionResult').textContent = '已新增登入密碼，原有密碼仍可使用。';
+      } catch (err) {
+        if (current()) fail(err.name === 'Error' ? err.message : '無法確認新增結果，請檢查連線後再試。');
+      } finally {
+        submit.disabled = cancel.disabled = first.disabled = repeat.disabled = false;
+        submit.textContent = '確認新增';
+        if (dlg.open) first.focus();
+      }
+    };
+    dlg.showModal();
+    first.focus();
+  }
+
   // V7.1 permissions console. Full admin is immutable; viewers remain read-only.
   function openPermissionAdmin() {
     if (!fullAdmin() || shared.offlineMode) return;
@@ -193,7 +261,18 @@ const createPermissions = app => {
       dlg.close();
       void app.settings.openSystemSettings();
     };
-    dlg.querySelector('form').prepend(b);
+    const tools = document.createElement('div');
+    tools.className = 'permission-tools';
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.id = 'addAdminPassword';
+    add.textContent = '新增' + roleNames.standard + '密碼';
+    add.onclick = () => {
+      $('permissionResult').textContent = '';
+      openPasswordForm(dlg);
+    };
+    tools.append(b, add);
+    dlg.querySelector('form').prepend(tools, $('permissionResult'));
   };
 
   function bindEvents() {
