@@ -1,4 +1,4 @@
-/* TCPD-V7.54 */
+/* TCPD-V7.55 */
 'use strict';
 
 // 清單共用的圖片、名稱編輯與辨識
@@ -36,7 +36,7 @@ const createCatalog = app => {
       if (!img.naturalWidth || !img.naturalHeight) throw Error('圖片無效。');
       const canvas = document.createElement('canvas');
       let limit = maxSide;
-      while (limit >= (maxSide < 1000 ? 80 : 160)) {
+      while (limit >= 80) {
         const scale = Math.min(1, limit / Math.max(img.naturalWidth, img.naturalHeight));
         canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
         canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -44,7 +44,7 @@ const createCatalog = app => {
         for (const q of [0.84, 0.7, 0.55, 0.4]) {
           const result = canvas.toDataURL('image/webp', q);
           const supported = result.startsWith('data:image/webp;base64,') ||
-            (maxSide < 1000 && result.startsWith('data:image/png;base64,'));
+            result.startsWith('data:image/png;base64,');
           if (supported && result.length <= 85000) return result;
         }
         limit = Math.floor(limit * 0.8);
@@ -164,7 +164,7 @@ const createCatalog = app => {
     openModal(
       vehicle ? 'FLEET / IMAGE ENTRY' : 'EQUIPMENT / IMAGE ENTRY',
       `${item ? '編輯' : '新增'}${label}`,
-      `<div class="catalog-entry"><label class="field">${label}圖例</label><div id="catalogPaste" class="catalog-paste" tabindex="0" role="button" aria-label="點擊後按 Ctrl+V 貼上圖片"><img id="catalogPreview" alt="${label}預覽" ${image ? `src="${esc(image)}"` : 'hidden'}><span id="catalogPlaceholder" ${image ? 'hidden' : ''}>點擊此處，再按 Ctrl + V 貼上圖片<br>或拖曳圖片到此處</span></div><div class="actions catalog-upload-actions"><button type="button" id="catalogUpload">上傳圖片</button><button type="button" id="catalogRecognize" ${image ? '' : 'disabled'}>重新辨識名稱</button><button type="button" id="catalogSkip" hidden>停止辨識（保留圖片）</button><button type="button" id="catalogRemove" class="danger" ${image ? '' : 'disabled'}>移除圖片</button></div><input type="file" id="catalogFile" accept="image/png,image/jpeg,image/webp" hidden><div id="catalogStatus" class="sub" role="status">建議一次貼上一張包含底部名稱的完整遊戲道具／車輛卡片。文字辨識需要網路載入模組，辨識在瀏覽器內進行。</div><label class="field">${label}名稱（自動辨識，可修改）<input id="catalogName" required maxlength="100" value="${esc(item?.name ?? '')}" placeholder="圖片載入後自動帶入名稱"></label>${vehicle ? `<label class="field">車輛級別<select id="catalogGrade" required><option value="" disabled ${!item && shared.vehicleFilter === 'all' ? 'selected' : ''}>請選擇級別</option>${['A', 'B', 'C', 'D'].map(g => `<option value="${g}" ${(item?.grade ?? shared.vehicleFilter) === g ? 'selected' : ''}>${g} 級車</option>`).join('')}</select></label>` : app.equipment.itemCategoryField(item)}<p class="sub">辨識完成後確認名稱，再按儲存；無法辨識時可自行修正。圖片可離線顯示。</p></div>`,
+      `<div class="catalog-entry"><label class="field">${label}圖例</label><div id="catalogPaste" class="catalog-paste" tabindex="0" role="group" aria-label="圖片貼上區"><img id="catalogPreview" alt="${label}預覽" ${image ? `src="${esc(image)}"` : 'hidden'}><span id="catalogPlaceholder" ${image ? 'hidden' : ''}>按 Ctrl + V 或 ⌘ + V 貼上圖片<br>或拖曳圖片到此處</span></div><div class="actions catalog-upload-actions"><button type="button" id="catalogPasteButton">貼上圖片</button><button type="button" id="catalogUpload">上傳圖片</button><button type="button" id="catalogRecognize" ${image ? '' : 'disabled'}>重新辨識名稱</button><button type="button" id="catalogSkip" hidden>停止辨識（保留圖片）</button><button type="button" id="catalogRemove" class="danger" ${image ? '' : 'disabled'}>移除圖片</button></div><input type="file" id="catalogFile" accept="image/png,image/jpeg,image/webp" hidden><div id="catalogStatus" class="sub" role="status">建議一次貼上一張包含底部名稱的完整遊戲道具／車輛卡片。文字辨識需要網路載入模組，辨識在瀏覽器內進行。</div><label class="field">${label}名稱（自動辨識，可修改）<input id="catalogName" required maxlength="100" value="${esc(item?.name ?? '')}" placeholder="圖片載入後自動帶入名稱"></label>${vehicle ? `<label class="field">車輛級別<select id="catalogGrade" required><option value="" disabled ${!item && shared.vehicleFilter === 'all' ? 'selected' : ''}>請選擇級別</option>${['A', 'B', 'C', 'D'].map(g => `<option value="${g}" ${(item?.grade ?? shared.vehicleFilter) === g ? 'selected' : ''}>${g} 級車</option>`).join('')}</select></label>` : app.equipment.itemCategoryField(item)}<p class="sub">辨識完成後確認名稱，再按儲存；無法辨識時可自行修正。圖片可離線顯示。</p></div>`,
       () => {
         if (!shared.isAdmin || epoch !== shared.accessEpoch || processing) return;
         const name = $('catalogName').value.trim();
@@ -244,13 +244,15 @@ const createCatalog = app => {
         if (alive(n)) setBusy(false);
       }
     }
-    async function receive(file) {
-      if (!file || !shared.isAdmin || epoch !== shared.accessEpoch) return;
+    async function receive(source) {
+      if (!source || !shared.isAdmin || epoch !== shared.accessEpoch) return;
       const n = ++seq,
         version = nameVersion;
       setBusy(true);
       status.textContent = '正在讀取圖片…';
       try {
+        const file = await source;
+        if (!alive(n)) return;
         const prepared = await prepareUniformImage(file);
         if (!alive(n)) return;
         image = prepared;
@@ -309,17 +311,10 @@ const createCatalog = app => {
         }
       }
     };
-    $('modalBody').onpaste = e => {
-      if ($('catalogPaste') !== box || !shared.isAdmin) return;
-      const file =
-        Array.from(e.clipboardData?.items || [])
-          .find(i => i.kind === 'file' && i.type.startsWith('image/'))
-          ?.getAsFile() || Array.from(e.clipboardData?.files || []).find(f => f.type.startsWith('image/'));
-      if (file) {
-        e.preventDefault();
-        receive(file);
-      }
-    };
+    app.images.bindImagePaste({
+      button: $('catalogPasteButton'), zone: box, scope: $('modalBody'), receive,
+      report: msg => status.textContent = msg, isCurrent: () => alive(seq),
+    });
     box.focus();
     display();
   }

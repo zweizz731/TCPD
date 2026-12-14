@@ -1,4 +1,4 @@
-/* TCPD-V7.54 */
+/* TCPD-V7.55 */
 'use strict';
 
 // 陣列順序代表高低，id 對應名冊與歷史資料，停用或移動都不會重編。
@@ -144,11 +144,13 @@ const createStation = app => {
     const fallback = position ? originalIcon(kind, id) : assets.logo;
     const input = (key, label, max = limits[key]) =>
       `<label class="field">${label}<input id="station-${key}" required maxlength="${max}" value="${esc(row?.[key])}"></label>`;
-    const upload = `<div class="station-upload"><div id="stationPreview"></div><div>
+    const upload = `<div class="station-upload"><div id="stationPreview" tabindex="0" role="group" aria-label="圖片貼上區" aria-describedby="stationHint"></div><div>
       <div class="sub">${position ? '徽章' : '警局 Logo'} · PNG、JPG、WebP</div>
       <input type="file" id="stationFile" hidden accept="image/png,image/jpeg,image/webp">
-      <div class="station-tools"><button type="button" class="small" id="stationPick">選擇圖片</button>${fallback ? '<button type="button" class="small" id="stationReset">還原預設圖片</button>' : ''}
+      <div class="station-tools"><button type="button" class="small" id="stationPaste">貼上圖片</button>
+        <button type="button" class="small" id="stationPick">上傳圖片</button>${fallback ? '<button type="button" class="small" id="stationReset">還原預設圖片</button>' : ''}
       ${position ? '<button type="button" class="small" id="stationClear">移除圖片</button>' : ''}</div>
+      <div class="sub" id="stationHint">也可直接按 Ctrl + V 或 ⌘ + V 貼上。</div>
       </div></div>`;
     let title, body;
     if (position) {
@@ -220,21 +222,31 @@ const createStation = app => {
     if ($('stationReset')) $('stationReset').onclick = () => change(null);
     if ($('stationClear')) $('stationClear').onclick = () => change('');
     $('stationPick').onclick = () => file.click();
-    file.onchange = async () => {
-      if (!file.files[0] || !alive()) return;
-      const controls = [file, $('stationPick'), $('modalSave'), $('stationReset'), $('stationClear')].filter(Boolean);
+    const zone = $('stationPreview'), paste = $('stationPaste');
+    zone.onclick = () => zone.focus();
+    async function receive(source) {
+      if (!source || loading || !alive()) return;
+      const controls = [file, paste, $('stationPick'), $('modalSave'), $('stationReset'), $('stationClear')].filter(Boolean);
       loading = true;
       controls.forEach(el => el.disabled = true);
+      zone.setAttribute('aria-busy', 'true');
       try {
-        const src = await app.catalog.prepareUniformImage(file.files[0], position ? 192 : 384);
+        const picture = await source;
+        if (!alive()) return;
+        const src = await app.catalog.prepareUniformImage(picture, position ? 192 : 384);
         if (alive()) change(src);
       } catch (e) {
         if (alive()) { file.value = ''; fieldError(e.message); }
       } finally {
         loading = false;
+        zone.removeAttribute('aria-busy');
         if (alive()) controls.forEach(el => el.disabled = false);
       }
-    };
+    }
+    file.onchange = () => receive(file.files[0]);
+    app.images.bindImagePaste({
+      button: paste, zone, scope: $('modalBody'), receive, report: fieldError, isCurrent: alive,
+    });
     preview();
   }
 

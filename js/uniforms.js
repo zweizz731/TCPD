@@ -1,4 +1,4 @@
-/* TCPD-V7.54 */
+/* TCPD-V7.55 */
 'use strict';
 
 // 警服與部門制服
@@ -424,7 +424,7 @@ const createUniforms = app => {
     const images = u?.images.slice() || ['', ''];
     let busy = 0;
     const panel = $('view');
-    panel.innerHTML = `${uniformContextBar()}<div class="uniform-layout">${uniformIndex()}<div class="panel uniform-form">${uniformGenderBar()}<div class="panel-head"><div><div class="eyebrow">UNIFORM / RECORD ENTRY</div><h2>${u ? '編輯警服' : '新增警服'}</h2></div><span class="sortnote">${u ? 'EDIT RECORD' : 'NEW RECORD'}</span></div><div class="uniform-hint">依照下方順序登記；空白服裝項目預設為選配；輸入數字會自動取消選配，清空數字會恢復選配，也可手動調整；每列填寫一組號碼與款式，按「＋ 增加號碼」新增下一組。完成後按「儲存警服」，下方會顯示正式表格。</div><form id="uniformForm"><div class="uniform-title-fields"><h2 id="uRecordTitle" class="uniform-record-title">${esc(uniformRanks[u?.rank ?? shared.selectedUniformRank][0])} · ${esc(u?.gender ?? shared.selectedUniformGender)}</h2><div class="fields-grid"><label class="field" for="uRank">職位／服裝分類<select id="uRank">${uniformOptions(u?.rank ?? shared.selectedUniformRank)}</select></label><label class="field" for="uGender">性別<select id="uGender" required><option value="" disabled>請選擇性別</option>${uniformGenders.map(g => `<option ${(u?.gender ?? shared.selectedUniformGender) === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label></div></div><table><colgroup><col class="uniform-col-item"><col class="uniform-col-number"><col class="uniform-col-style"></colgroup><thead><tr><th scope="col">項目</th><th scope="col">號碼</th><th scope="col">款式</th></tr></thead><tbody><tr><td>圖例</td><td colspan="2"><div class="uniform-photos">${[0, 1].map(i => `<div class="uniform-photo"><span class="eyebrow">圖例 0${i + 1}</span><div class="photo-preview uniform-paste-zone" id="uPreview${i}" tabindex="0" role="group" aria-label="圖例 ${i + 1} 圖片貼上區" aria-describedby="uPasteHint${i}"></div><button type="button" class="uniform-paste-button" id="uPaste${i}">▣ 貼上圖片（Ctrl + V）</button><span class="sub uniform-paste-hint" id="uPasteHint${i}">點選圖例框或上方按鈕，再按 Ctrl + V（Mac：⌘ + V）</span><input type="file" accept="image/png,image/jpeg,image/webp" id="uFile${i}" aria-label="上傳圖例 ${i + 1}"><button type="button" id="uRemove${i}" class="danger">移除圖例</button></div>`).join('')}</div><p class="sub" style="margin-top:8px">最多兩張，支援檔案上傳或複製圖片後直接貼上（PNG／JPG／WebP）。為本機儲存自動縮小圖片。</p></td></tr>${uniformItems
+    panel.innerHTML = `${uniformContextBar()}<div class="uniform-layout">${uniformIndex()}<div class="panel uniform-form">${uniformGenderBar()}<div class="panel-head"><div><div class="eyebrow">UNIFORM / RECORD ENTRY</div><h2>${u ? '編輯警服' : '新增警服'}</h2></div><span class="sortnote">${u ? 'EDIT RECORD' : 'NEW RECORD'}</span></div><div class="uniform-hint">依照下方順序登記；空白服裝項目預設為選配；輸入數字會自動取消選配，清空數字會恢復選配，也可手動調整；每列填寫一組號碼與款式，按「＋ 增加號碼」新增下一組。完成後按「儲存警服」，下方會顯示正式表格。</div><form id="uniformForm"><div class="uniform-title-fields"><h2 id="uRecordTitle" class="uniform-record-title">${esc(uniformRanks[u?.rank ?? shared.selectedUniformRank][0])} · ${esc(u?.gender ?? shared.selectedUniformGender)}</h2><div class="fields-grid"><label class="field" for="uRank">職位／服裝分類<select id="uRank">${uniformOptions(u?.rank ?? shared.selectedUniformRank)}</select></label><label class="field" for="uGender">性別<select id="uGender" required><option value="" disabled>請選擇性別</option>${uniformGenders.map(g => `<option ${(u?.gender ?? shared.selectedUniformGender) === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label></div></div><table><colgroup><col class="uniform-col-item"><col class="uniform-col-number"><col class="uniform-col-style"></colgroup><thead><tr><th scope="col">項目</th><th scope="col">號碼</th><th scope="col">款式</th></tr></thead><tbody><tr><td>圖例</td><td colspan="2"><div class="uniform-photos">${[0, 1].map(i => `<div class="uniform-photo"><span class="eyebrow">圖例 0${i + 1}</span><div class="photo-preview uniform-paste-zone" id="uPreview${i}" tabindex="0" role="group" aria-label="圖例 ${i + 1} 圖片貼上區" aria-describedby="uPasteHint${i}"></div><div class="uniform-image-actions"><button type="button" id="uPaste${i}" aria-label="貼上圖片至圖例 ${i + 1}">貼上圖片</button><button type="button" id="uPick${i}" aria-label="上傳圖片至圖例 ${i + 1}">上傳圖片</button></div><span class="sub uniform-paste-hint" id="uPasteHint${i}">也可點選圖例框，再按 Ctrl + V 或 ⌘ + V</span><input type="file" hidden accept="image/png,image/jpeg,image/webp" id="uFile${i}" aria-label="上傳圖例 ${i + 1}"><button type="button" id="uRemove${i}" class="danger">移除圖例</button></div>`).join('')}</div><p class="sub" style="margin-top:8px">最多兩張，支援檔案上傳或複製圖片後直接貼上（PNG／JPG／WebP）。為本機儲存自動縮小圖片。</p></td></tr>${uniformItems
       .map((name, i) => {
         const pairs = u ? uniformPairs(u.items[i]) : [];
         return `<tr><td><span class="uniform-item-label"><span>${esc(name)}</span><label class="uniform-optional-check"><input type="checkbox" id="uOptional${i}" aria-label="${esc(name)}為選配" ${uniformOptionalItems(u)[i] ? 'checked' : ''}>選配</label></span></td><td colspan="2" class="uniform-pair-cell"><div class="uniform-pairs" id="uPairs${i}">${(pairs.length ? pairs : [['', '']]).map(pair => uniformPairHTML(name, pair)).join('')}</div><button type="button" class="uniform-add" data-add-pair="${i}">＋ 增加號碼</button></td></tr>`;
@@ -491,19 +491,22 @@ const createUniforms = app => {
       $('uRemove' + i).disabled = !images[i];
     };
     const pendingImages = new Set();
-    async function loadUniformPhoto(i, file) {
-      if (!file || !isCurrent() || pendingImages.has(i)) return;
+    async function loadUniformPhoto(i, source) {
+      if (!source || !isCurrent() || pendingImages.has(i)) return;
       const input = $('uFile' + i),
         remove = $('uRemove' + i),
         pasteButton = $('uPaste' + i),
+        pickButton = $('uPick' + i),
         zone = $('uPreview' + i);
       pendingImages.add(i);
       busy++;
-      input.disabled = remove.disabled = pasteButton.disabled = true;
+      input.disabled = remove.disabled = pasteButton.disabled = pickButton.disabled = true;
       zone.setAttribute('aria-busy', 'true');
       $('uSave').disabled = true;
       err('');
       try {
+        const file = await source;
+        if (!isCurrent()) return;
         const src = await app.catalog.prepareUniformImage(file);
         if (isCurrent()) {
           images[i] = src;
@@ -511,12 +514,13 @@ const createUniforms = app => {
           notify('圖例 ' + (i + 1) + ' 已載入，請儲存警服');
         }
       } catch (e) {
+        if (isCurrent()) notify(e.message);
         err(e.message);
       } finally {
         pendingImages.delete(i);
         busy--;
         if (isCurrent()) {
-          input.disabled = pasteButton.disabled = false;
+          input.disabled = pasteButton.disabled = pickButton.disabled = false;
           input.value = '';
           zone.removeAttribute('aria-busy');
           preview(i);
@@ -534,29 +538,12 @@ const createUniforms = app => {
         preview(i);
         err('');
       };
+      $('uPick' + i).onclick = () => $('uFile' + i).click();
       $('uFile' + i).onchange = e => loadUniformPhoto(i, e.currentTarget.files[0]);
       zone.addEventListener('click', () => zone.focus());
-      $('uPaste' + i).onclick = () => {
-        if (!isCurrent()) return;
-        zone.focus();
-        err('');
-        notify('已選取圖例 ' + (i + 1) + '，請按 Ctrl + V 或 ⌘ + V 貼上圖片');
-      };
-      zone.addEventListener('paste', e => {
-        if (!isCurrent()) return;
-        e.preventDefault();
-        if (pendingImages.has(i)) return;
-        const clip = e.clipboardData;
-        const item = Array.from(clip?.items || []).find(
-          x => x.kind === 'file' && x.type.startsWith('image/')
-        );
-        const file =
-          item?.getAsFile() || Array.from(clip?.files || []).find(x => x.type.startsWith('image/'));
-        if (!file) {
-          err('剪貼簿中沒有圖片，請先複製圖片本身或使用螢幕截圖，再貼上。');
-          return;
-        }
-        loadUniformPhoto(i, file);
+      app.images.bindImagePaste({
+        button: $('uPaste' + i), zone, isCurrent,
+        receive: source => loadUniformPhoto(i, source), report: notify,
       });
     }
     bindUniformNavigation(panel);

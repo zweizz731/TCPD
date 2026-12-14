@@ -1,10 +1,61 @@
-/* TCPD-V7.54 */
+/* TCPD-V7.55 */
 'use strict';
 
 // 圖片識別碼、舊檔相容及復原包靜態檔案
 const createImages = app => {
   const { shared } = app;
   const { can } = app.permissions;
+
+  // 鍵盤貼上直接取用事件裡的圖片。只有按下「貼上圖片」才向瀏覽器要求讀取剪貼簿。
+  const pasteHint = '請按 Ctrl + V 或 ⌘ + V 貼上，或選擇圖片檔案。';
+  const noImage = '剪貼簿中沒有圖片，請先複製圖片本身或螢幕截圖。';
+  const formats = ['image/png', 'image/jpeg', 'image/webp'];
+
+  async function readClipboardImage() {
+    let items;
+    try {
+      items = await navigator.clipboard.read();
+    } catch {
+      throw Error('無法讀取剪貼簿。' + pasteHint);
+    }
+    for (const item of items) {
+      const type = formats.find(t => item.types.includes(t));
+      if (type) {
+        try {
+          return await item.getType(type);
+        } catch {
+          throw Error('無法讀取剪貼簿圖片。' + pasteHint);
+        }
+      }
+    }
+    if (items.some(item => item.types.some(type => type.startsWith('image/'))))
+      throw Error('請貼上 PNG、JPG 或 WebP 圖片。');
+    throw Error(noImage);
+  }
+
+  function bindImagePaste({ button, zone, scope = zone, receive, report, isCurrent }) {
+    button.onclick = () => {
+      if (button.disabled || !isCurrent()) return;
+      zone.focus({ preventScroll: true });
+      if (!navigator.clipboard?.read) return report(pasteHint);
+      receive(readClipboardImage());
+    };
+    scope.onpaste = e => {
+      if (e.defaultPrevented || !isCurrent()) return;
+      const clip = e.clipboardData;
+      // 同時帶有文字和圖像的內容，優先保留文字欄位的原生貼上行為。
+      if (e.target.matches('input,textarea,[contenteditable]') && clip?.getData('text/plain')) return;
+      const file = Array.from(clip?.items || [])
+        .find(item => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile()
+        || Array.from(clip?.files || []).find(f => f.type.startsWith('image/'));
+      if (!file) {
+        if (zone.contains(e.target)) report(noImage);
+        return;
+      }
+      e.preventDefault();
+      if (!button.disabled) receive(file);
+    };
+  }
 
   // Only local storage deduplicates unchanged embedded images; JSON exports still include complete images.
   const localImageByRef = new Map(),
@@ -177,6 +228,7 @@ const createImages = app => {
   }
 
   return Object.freeze({
+    bindImagePaste,
     localRefByImage,
     encodeLocalData,
     decodeLocalData,
