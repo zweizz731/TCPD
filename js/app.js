@@ -1,4 +1,4 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 建立功能模組、註冊事件並啟動網站
@@ -18,6 +18,7 @@
     app.seeds = createSeeds();
     app.core = createCore(app);
     app.permissions = createPermissions(app);
+    app.station = createStation(app);
     app.settings = createSettings(app);
     app.data = createData(app);
     app.images = createImages(app);

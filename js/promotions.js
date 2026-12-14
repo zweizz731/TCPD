@@ -1,10 +1,10 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 晉升公告預覽及複製
 const createPromotions = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
+  const { ranks } = app.station;
   const { $, esc } = app.core;
   const { notify } = app.navigation;
 
@@ -23,28 +23,23 @@ const createPromotions = app => {
 
   function promotionMessage(date, people) {
     if (!people.length) return '';
-    const lines = [
-      `# TCPD-內部公告-${shared.promotionCode || '01X'}`,
-      '',
-      '鑑於以下人員於執勤期間表現良好、克盡職守，經高層評核後，現正式批准晉升以下人員之職級，並由即日起生效：',
-    ];
+    const { heading, template, code, name } = app.station.identity();
+    const lines = [];
     let lastRank = null;
     for (const o of people) {
       if (o.rank !== lastRank) {
-        lines.push('', `## 🎖️ 晉升為 ${ranks[o.rank][1]}`);
+        if (lines.length) lines.push('');
+        lines.push(heading.replace(/\{(中文|英文)階級\}/g, (_, lang) =>
+          ranks[o.rank][lang === '中文' ? 0 : 1].replace(/@/g, '＠')));
         lastRank = o.rank;
       }
       lines.push(promotionMention(o.name));
     }
-    lines.push(
-      '',
-      '恭喜以上獲得晉升的同仁，望各位繼續保持專業水準，嚴守警規，為維護本市治安共同努力。請相關人員按規定更換相應職級制服及配備。',
-      '',
-      `**發布日期：** ${date.split('-').map(Number).join('-')}`,
-      '',
-      '@警察'
-    );
-    return lines.join('\n');
+    const tokens = {
+      警局簡稱: code, 警局名稱: name, 編號: shared.promotionCode || '01X',
+      日期: date.split('-').map(Number).join('-'), 名單: lines.join('\n'),
+    };
+    return template.replace(/\{(警局簡稱|警局名稱|編號|日期|名單)\}/g, (_, key) => tokens[key]);
   }
 
   function promotionCodeField() {
@@ -95,7 +90,7 @@ const createPromotions = app => {
     body.innerHTML = `<div class="promotion-actions">${promotionCodeField()}<span id="promotionSummary"></span></div>
   <div class="promotion-list" role="group" aria-label="48 小時內升職名單">${snapshot.people.map((o, i) => `<label><input type="checkbox" value="${i}" checked><span>${esc(o.name)}</span><small>${esc(o.number)} · ${esc(ranks[o.rank][0])}</small></label>`).join('')}</div>
   <div class="promotion-paper" id="promotionPaper"></div>
-  <div class="promotion-actions"><p class="sub">貼上後，請在 Discord 選取對應的成員及「警察」身分組，才會發出標註通知。</p>
+  <div class="promotion-actions"><p class="sub">貼上後，請在 Discord 選取對應的成員及身分組，才會發出標註通知。</p>
   <button type="button" class="primary" id="copySelectedPromotion">複製所選</button></div>`;
     const selected = () =>
       Array.from(

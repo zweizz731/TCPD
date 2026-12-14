@@ -1,10 +1,10 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 人事異動公告與近期異動
 const createNotices = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
+  const { ranks } = app.station;
   const { $, esc, officerSort } = app.core;
 
   // V7.21：沿用名冊的異動生效日，從台灣時間 00:00 起算 48 小時。
@@ -64,8 +64,9 @@ const createNotices = app => {
       );
       if (matches) cloudRankEvents.add(key);
       if (cloudRankEvents.has(key)) continue;
-      const from = app.personnel.normalizeRankHighlight(o)?.originalRank;
-      const known = from != null && (type === 'promotion' ? from > o.rank : from < o.rank);
+      const highlight = app.personnel.normalizeRankHighlight(o);
+      const from = highlight?.originalRank;
+      const known = from != null && (highlight.direction ?? (from > o.rank ? 'promotion' : 'demotion')) === type;
       visible.push({
         kind: type,
         effective_date: date,

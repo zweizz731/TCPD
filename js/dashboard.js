@@ -1,10 +1,9 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 警務總覽及人數統計
 const createDashboard = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
   const { $, esc, getRole } = app.core;
 
   let dashFilter = 'live';
@@ -27,7 +26,9 @@ const createDashboard = app => {
         name: d.name,
         count: live.filter(o => getRole(o, d.id) !== undefined).length,
       })),
-      ranks: ranks.map((r, i) => ({ name: r[0], count: live.filter(o => o.rank === i).length })),
+      ranks: app.station.ordered('ranks')
+        .map(x => ({ name: x.zh, enabled: x.enabled, count: live.filter(o => o.rank === x.id).length }))
+        .filter(x => x.enabled || x.count),
     };
   }
 

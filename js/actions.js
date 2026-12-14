@@ -1,10 +1,10 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 跨頁面操作及表單事件
 const createActions = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
+  const { ranks } = app.station;
   const { $, esc, getDept } = app.core;
   const { fullAdmin, can } = app.permissions;
   const { notify, openModal, commit, confirmModal } = app.navigation;
@@ -73,6 +73,7 @@ const createActions = app => {
         !Number.isInteger(rank) ||
         rank < 0 ||
         rank >= ranks.length ||
+        !app.station.assignable('ranks', rank) ||
         rank === o.rank
       )
         return;
@@ -383,7 +384,9 @@ const createActions = app => {
               if (!fullAdmin() || !shared.authToken || epoch !== shared.accessEpoch || shared.offlineMode)
                 return;
               shared.archivePendingAction = 'reset';
+              const station = shared.data.station;
               shared.data = app.data.emptyData();
+              if (station) shared.data.station = station;
               shared.data.defaultDivisionsAdded = true;
               shared.chosen = null;
               shared.selectedUniform = null;

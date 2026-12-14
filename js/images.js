@@ -1,4 +1,4 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 圖片識別碼、舊檔相容及復原包靜態檔案
@@ -144,8 +144,7 @@ const createImages = app => {
     const paths = new Set([
       ...localRefByImage.keys(),
       ...app.seeds.rankInsignias.filter(Boolean),
-      document.querySelector('link[rel="icon"]').getAttribute('href'),
-      document.querySelector('.brand-logo').getAttribute('src'),
+      ...Object.values(app.station.assets()),
     ]);
     const files = {};
     await Promise.all(

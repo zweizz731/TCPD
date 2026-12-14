@@ -1,4 +1,4 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 車輛清單與編輯
@@ -58,7 +58,7 @@ const createVehicles = app => {
         )
         .join(
           ''
-        )}</div><div class="panel-foot"><span>TCPD / VEHICLE REGISTER</span><span>遊戲內車輛 · 依提供圖片整理</span></div></section>`;
+        )}</div><div class="panel-foot"><span>${esc(app.station.identity().code)} / VEHICLE REGISTER</span><span>遊戲內車輛 · 依提供圖片整理</span></div></section>`;
     document.querySelectorAll('[data-vehicle-grade]').forEach(
       b =>
         (b.onclick = () => {

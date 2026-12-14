@@ -1,18 +1,12 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 共用欄位、排序與查詢工具
 const createCore = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
+  const rankInsignia = rank => app.station.image(rank);
 
-  function rankInsignia(rank) {
-    return app.seeds.rankInsignias[rank]
-      ? `<img class="rank-insignia" src="${app.seeds.rankInsignias[rank]}" alt="${esc(ranks[rank][0])}警銜徽章">`
-      : '';
-  }
-
-  const vehicleClasses = rank => (rank === 12 ? [] : rank === 11 ? ['B', 'C', 'D'] : ['A', 'B', 'C', 'D']);
+  const vehicleClasses = rank => (rank >= 12 ? [] : rank === 11 ? ['B', 'C', 'D'] : ['A', 'B', 'C', 'D']);
 
   function vehicleQualification(rank) {
     const classes = vehicleClasses(rank);
@@ -56,7 +50,7 @@ const createCore = app => {
 
   const officerSort = (a, b) =>
     Number(app.personnel.isFormer(a)) - Number(app.personnel.isFormer(b)) ||
-    a.rank - b.rank ||
+    app.station.compare(a.rank, b.rank) ||
     compareNumber(a, b);
 
   const deptOrder = d => {

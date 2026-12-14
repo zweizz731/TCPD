@@ -17,10 +17,19 @@
 | 手動公告、名冊跑馬燈、人事異動公告、Discord 晉升公告 | `js/announcements.js`、`js/ticker.js`、`js/notices.js`、`js/promotions.js` |
 | 警用文件及獨立罰金計算器 | `js/documents.js`、`js/fines.js` |
 | 搶案規則、案件響應優先級、搶劫用具及共通規則 | `js/robbery.js` |
+| 階級與部門職位、警局及身分名稱、Discord 晉升公告範本 | `js/station.js`、`js/promotions.js` |
 | 權限與系統參數 | `js/permissions.js`、`js/settings.js` |
 | Supabase 公開連線設定、登入、同步 | `js/config.js`、`js/supabase.js` |
 | 歷史紀錄、備份復原、離線草稿 | `js/archives.js`、`js/images.js`、`js/offline.js` |
 | 資料驗證、共用工具、預設清單及圖片 | `js/data.js`、`js/core.js`、`js/seeds.js`、`assets/` |
+
+## 警局設定與階級表
+
+V7.54 的設定集中在「階級表」。點選項目可改名稱、圖片、位置及狀態。新增項目取得固定的數字編號，`station.ranks`、`station.roles` 的陣列順序決定排序。停用會停止新指派，保留現有警員、部門職位和歷史紀錄。先前的 13 個警察階級和 4 個部門職位沿用原有編號。警服、車輛及部門資格仍按原有編號對應，調序不會轉移資格。
+
+`station.identity` 儲存警局資料、身分顯示名稱和公告範本。編輯後連同圖片納入 JSON 備份。公告範本保留一個 `{名單}`，各組標題可插入 `{中文階級}`、`{英文階級}`。網站設定會隨名冊同步，請勿填入密碼或其他機密資訊。
+
+部署 V7.54 前須套用對應的 SQL，更新 `read_state`、`write_state`、`personnel_announcement_audit` 與 `career_history`。舊資料沒有 `station` 時採用原有預設值。一般儲存時不可移除整份階級表，已開啟舊版的裝置應先重新整理。歷程按異動當時的排序判定升降職。
 
 ## 載入與相容性
 

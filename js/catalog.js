@@ -1,4 +1,4 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 清單共用的圖片、名稱編輯與辨識
@@ -20,7 +20,7 @@ const createCatalog = app => {
     return v;
   }
 
-  async function prepareUniformImage(file) {
+  async function prepareUniformImage(file, maxSide = 1000) {
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type))
       throw Error('請選擇 PNG、JPG 或 WebP 圖片。');
     if (file.size > 20 * 1024 * 1024) throw Error('單張原始圖片不得超過 20 MB。');
@@ -35,15 +35,17 @@ const createCatalog = app => {
       }
       if (!img.naturalWidth || !img.naturalHeight) throw Error('圖片無效。');
       const canvas = document.createElement('canvas');
-      let limit = 1000;
-      while (limit >= 160) {
+      let limit = maxSide;
+      while (limit >= (maxSide < 1000 ? 80 : 160)) {
         const scale = Math.min(1, limit / Math.max(img.naturalWidth, img.naturalHeight));
         canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
         canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
         for (const q of [0.84, 0.7, 0.55, 0.4]) {
           const result = canvas.toDataURL('image/webp', q);
-          if (result.length <= 85000 && result.startsWith('data:image/webp;base64,')) return result;
+          const supported = result.startsWith('data:image/webp;base64,') ||
+            (maxSide < 1000 && result.startsWith('data:image/png;base64,'));
+          if (supported && result.length <= 85000) return result;
         }
         limit = Math.floor(limit * 0.8);
       }

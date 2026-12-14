@@ -1,10 +1,10 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 姓名、日期及人事異動判斷
 const createPersonnel = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
+  const { ranks } = app.station;
   const { esc } = app.core;
 
   const extraTextFields = { insignia: 80, phone: 80, bbcall: 80, locker: 80, discord: 100, notes: 2000 };
@@ -55,13 +55,13 @@ const createPersonnel = app => {
 
   const RANK_HIGHLIGHT_MS = 48 * 60 * 60 * 1000;
 
-  function normalizeRankHighlight(o) {
+  function normalizeRankHighlight(o, count = ranks.length) {
     const h = o.rankHighlight;
     if (
       !h ||
       !Number.isInteger(h.originalRank) ||
       h.originalRank < 0 ||
-      h.originalRank >= ranks.length ||
+      h.originalRank >= count ||
       h.originalRank === o.rank ||
       !Number.isSafeInteger(h.changedAt) ||
       h.changedAt < 0
@@ -69,6 +69,7 @@ const createPersonnel = app => {
       return null;
     return {
       originalRank: h.originalRank,
+      ...(['promotion', 'demotion'].includes(h.direction) ? { direction: h.direction } : {}),
       changedAt: h.changedAt,
       ...(Object.hasOwn(h, 'originalPromotionDate') &&
       Object.hasOwn(h, 'originalDemotionDate') &&
@@ -85,11 +86,14 @@ const createPersonnel = app => {
     return now >= at && now - at < RANK_HIGHLIGHT_MS;
   }
 
+  // 舊資料的方向依當時固定的編號，新異動則保留調整當下的判定。
+  const wasPromotion = (o, h) => h.direction ? h.direction === 'promotion' : o.rank < h.originalRank;
+
   function currentRankHighlight(o, now = Date.now()) {
     const h = normalizeRankHighlight(o);
     return h &&
       !isFormer(o) &&
-      personnelDateHighlight(o.rank < h.originalRank ? o.promotionDate : o.demotionDate, now)
+      personnelDateHighlight(wasPromotion(o, h) ? o.promotionDate : o.demotionDate, now)
       ? h
       : null;
   }
@@ -118,10 +122,11 @@ const createPersonnel = app => {
       next.rankHighlight = null;
       return next;
     }
-    if (next.rank < originalRank) {
+    const direction = app.station.compare(next.rank, originalRank) < 0 ? 'promotion' : 'demotion';
+    if (direction === 'promotion') {
       if (!manualPromotion) next.promotionDate = todayDate(now);
     } else if (!manualDemotion) next.demotionDate = todayDate(now);
-    next.rankHighlight = { originalRank, originalPromotionDate, originalDemotionDate, changedAt: now };
+    next.rankHighlight = { originalRank, originalPromotionDate, originalDemotionDate, direction, changedAt: now };
     return next;
   }
 
@@ -132,7 +137,7 @@ const createPersonnel = app => {
     if (!p && !d) return '';
     if (p && d && o.promotionDate === o.demotionDate) {
       const h = normalizeRankHighlight(o);
-      return h && o.rank < h.originalRank ? 'rank-highlight-promotion' : 'rank-highlight-demotion';
+      return h && wasPromotion(o, h) ? 'rank-highlight-promotion' : 'rank-highlight-demotion';
     }
     return p && (!d || o.promotionDate > o.demotionDate)
       ? 'rank-highlight-promotion'
@@ -166,7 +171,7 @@ const createPersonnel = app => {
         if (d > p) return false;
         if (d === p) {
           const h = normalizeRankHighlight(o);
-          if (!h || o.rank >= h.originalRank) return false;
+          if (!h || !wasPromotion(o, h)) return false;
         }
       }
     }
@@ -301,7 +306,7 @@ const createPersonnel = app => {
     if (!p && !d) return null;
     if (p === d) {
       const h = normalizeRankHighlight(o);
-      return h && o.rank < h.originalRank ? { type: 'promotion', date: p } : { type: 'demotion', date: d };
+      return h && wasPromotion(o, h) ? { type: 'promotion', date: p } : { type: 'demotion', date: d };
     }
     return p > d ? { type: 'promotion', date: p } : { type: 'demotion', date: d };
   }

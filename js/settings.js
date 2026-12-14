@@ -1,4 +1,4 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 系統參數與更新週期
@@ -102,7 +102,7 @@ const createSettings = app => {
     const dialog = document.createElement('dialog');
     dialog.id = id;
     dialog.className = 'modal v78-dialog';
-    dialog.innerHTML = `<div class="v78-dialog-inner"><div class="panel-head"><div><div class="eyebrow">TCPD / SYSTEM</div><h2>${esc(title)}</h2></div><button type="button" data-v78-close>關閉</button></div><div class="settings" data-v78-body></div></div>`;
+    dialog.innerHTML = `<div class="v78-dialog-inner"><div class="panel-head"><div><div class="eyebrow">${esc(app.station.identity().code)} / SYSTEM</div><h2>${esc(title)}</h2></div><button type="button" data-v78-close>關閉</button></div><div class="settings" data-v78-body></div></div>`;
     document.body.append(dialog);
     dialog.querySelector('[data-v78-close]').onclick = () => dialog.close();
     dialog.addEventListener('close', () => dialog.remove(), { once: true });

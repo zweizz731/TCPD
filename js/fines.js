@@ -1,4 +1,4 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 獨立罰金計算器的載入與同步
@@ -190,6 +190,8 @@ const createFines = app => {
       const revision = Number(remote?.revision);
       if (!validRevision(revision) || remote?.revision == null || !Array.isArray(remote?.state?.documents))
         throw Error('雲端罰則格式錯誤');
+      const code = remote.state.station?.identity?.code;
+      document.title = (typeof code === 'string' && code || 'TCPD') + ' 罰金計算器';
       const d = remote.state.documents.find(x => x.id === id && x.url === 'attachment:TC2.html');
       return { revision, rules: d ? validateFineRules(d.fineRules ?? FINE_RULE_SEED) : null };
     }

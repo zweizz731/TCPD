@@ -18,7 +18,7 @@ function board(officers, feed) {
   const app = {
     shared,
     core: { $: () => panel, esc: String, officerSort: () => 0 },
-    seeds: { ranks: Array.from({ length: 13 }, (_, i) => [String(i)]) },
+    station: { ranks: Array.from({ length: 13 }, (_, i) => [String(i)]) },
     supabase: { cloudRPC: async () => feed },
   };
   let now = end - 1;

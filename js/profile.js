@@ -1,11 +1,11 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 個人檔案與人事歷程
 const createProfile = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
-  const { roles, $, esc, deptSort, getRole } = app.core;
+  const { ranks, roles } = app.station;
+  const { $, esc, deptSort, getRole } = app.core;
   const { can } = app.permissions;
 
   function qualifiedDepartments(o) {
@@ -24,7 +24,7 @@ const createProfile = app => {
         ? ds
             .map(d => {
               const role = getRole(o, d.id);
-              return `<span class="tag">${esc(d.name)}${role === undefined ? '' : ` <i>· ${esc(roles[role][0])}</i>`}</span>`;
+              return `<span class="tag">${esc(d.name)}${role === undefined ? '' : ` <i>· ${app.station.image(role, 'roles')}${esc(roles[role][0])}</i>`}</span>`;
             })
             .join('')
         : o.rank <= 1
@@ -37,10 +37,11 @@ const createProfile = app => {
     const ds = qualifiedDepartments(o);
     const tags = ds
       .map(d => {
-        const code = d.name.trim().match(/^[A-Za-z][A-Za-z0-9-]*/)?.[0];
-        if (!code) return '';
-        const member = getRole(o, d.id) !== undefined;
-        return `<span class="tag ${member ? 'dept-joined' : 'dept-qualified'}" title="${member ? '實際加入部門' : '預設資格（未加入）'}">${esc(code)}</span>`;
+        const code = d.name.trim().match(/^[A-Za-z][A-Za-z0-9-]*/)?.[0] || d.name;
+        const role = getRole(o, d.id);
+        if (role === undefined)
+          return `<span class="tag dept-qualified" title="預設資格（未加入）">${esc(code)}</span>`;
+        return `<span class="tag dept-joined" title="${esc(d.name + ' · ' + roles[role].join(' / '))}">${app.station.image(role, 'roles')}${esc(code)}</span>`;
       })
       .filter(Boolean);
     return tags.join('') || '<span class="muted">—</span>';
@@ -73,7 +74,7 @@ const createProfile = app => {
         ];
     const entry = arr[index];
     if (!entry) return '';
-    return `<span class="position-plate ${colors[index] || 'slate'}"><strong>${esc(entry[0])}</strong><small>${esc(entry[1])}</small></span>`;
+    return `${division ? app.station.image(index, 'roles') : ''}<span class="position-plate ${colors[index] || 'slate'}"><strong>${esc(entry[0])}</strong><small>${esc(entry[1])}</small></span>`;
   }
 
   function renderOfficerProfile() {
@@ -134,7 +135,7 @@ const createProfile = app => {
     $('pageSub').textContent = '完整人事資料 · ' + o.name;
     $('mainAction').hidden = true;
     $('view').innerHTML =
-      `<div class="profile-panel"><button type="button" class="profile-back" data-action="back-roster">← 返回${shared.active === 'departments' ? '部門名冊' : shared.active === 'former' ? '離職／革職名冊' : '警員名冊'}</button><section class="panel"><div class="panel-head"><div class="profile-heading"><div><div class="eyebrow">PERSONNEL FILE / ${esc(o.number)}</div><h2 tabindex="-1" id="profileName">${esc(o.name)}</h2>${app.personnel.englishNameLine(o, 'profile-english-name')}<span class="english">${esc(ranks[o.rank][1])}</span></div>${app.core.rankInsignia(o.rank)}</div><div class="profile-actions">${shared.isAdmin ? `<button class="primary" data-action="edit-officer" data-id="${esc(o.id)}">編輯警員</button>` : ''}</div></div><dl class="profile-fields">${fields.join('')}</dl>${app.personnel.isFormer(o) ? '' : `<div class="profile-extra"><div class="eyebrow record-heading">車輛資格 / VEHICLE QUALIFICATION</div>${app.core.vehicleQualification(o.rank)}</div>`}<div class="panel-foot"><span>TCPD / INTERNAL RECORD</span><span>${app.permissions.currentRoleName()}</span></div></section></div>`;
+      `<div class="profile-panel"><button type="button" class="profile-back" data-action="back-roster">← 返回${shared.active === 'departments' ? '部門名冊' : shared.active === 'former' ? '離職／革職名冊' : '警員名冊'}</button><section class="panel"><div class="panel-head"><div class="profile-heading"><div><div class="eyebrow">PERSONNEL FILE / ${esc(o.number)}</div><h2 tabindex="-1" id="profileName">${esc(o.name)}</h2>${app.personnel.englishNameLine(o, 'profile-english-name')}<span class="english">${esc(ranks[o.rank][1])}</span></div>${app.core.rankInsignia(o.rank)}</div><div class="profile-actions">${shared.isAdmin ? `<button class="primary" data-action="edit-officer" data-id="${esc(o.id)}">編輯警員</button>` : ''}</div></div><dl class="profile-fields">${fields.join('')}</dl>${app.personnel.isFormer(o) ? '' : `<div class="profile-extra"><div class="eyebrow record-heading">車輛資格 / VEHICLE QUALIFICATION</div>${app.core.vehicleQualification(o.rank)}</div>`}<div class="panel-foot"><span>${esc(app.station.identity().code)} / INTERNAL RECORD</span><span>${esc(app.permissions.currentRoleName())}</span></div></section></div>`;
   }
 
   renderOfficerProfile = app.permissions.readonlyRender(renderOfficerProfile, 'personnel');
@@ -150,7 +151,7 @@ const createProfile = app => {
     const changes = [];
     if (b.rank !== a.rank)
       changes.push(
-        (a.rank < b.rank ? '升職' : a.rank > b.rank ? '降職' : '職位調整') +
+        ((row.promoted ?? (a.rank < b.rank)) ? '升職' : '降職') +
           '：' +
           careerRank(b.rank) +
           ' → ' +

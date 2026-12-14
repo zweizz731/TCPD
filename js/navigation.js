@@ -1,11 +1,10 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 頁面切換、導覽與共用對話框
 const createNavigation = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
-  const { roles, $, esc } = app.core;
+  const { $, esc } = app.core;
   const { fullAdmin, can } = app.permissions;
 
   function warn(s) {
@@ -42,12 +41,11 @@ const createNavigation = app => {
       now.toLocaleDateString('sv-SE') + ' / ' + now.toLocaleTimeString('en-GB', { hour12: false });
   }
 
-  function options(items, selected) {
-    return items
-      .map(
-        (r, i) =>
-          `<option value="${i}" ${i === selected ? 'selected' : ''}>${esc(r[0])} · ${esc(r[1])}</option>`
-      )
+  function options(kind, previous) {
+    const selected = previous ?? app.station.lowest(kind);
+    return app.station.ordered(kind)
+      .filter(x => x.enabled || x.id === previous)
+      .map(x => `<option value="${x.id}" ${x.id === selected ? 'selected' : ''}>${esc(x.zh)} · ${esc(x.en)}${x.enabled ? '' : '（已停用）'}</option>`)
       .join('');
   }
 
@@ -61,7 +59,7 @@ const createNavigation = app => {
     former: ['02 / FORMER PERSONNEL', '離職／革職名冊', '獨立歷史人事檔案 · 保留原有資料及離職日期', ''],
     officers: [
       '01 / PERSONNEL RECORDS',
-      '時間警察局',
+      '',
       '警員人事檔案 · 職位、聯絡資訊、獎懲及在職日數',
       '＋ 新增警員',
     ],
@@ -124,6 +122,7 @@ const createNavigation = app => {
   }
 
   function render() {
+    app.station.apply();
     if (shared.active === 'history' && !can('history')) shared.active = 'officers';
     $('permissionAdmin').hidden = !fullAdmin() || shared.offlineMode;
     if (
@@ -150,7 +149,8 @@ const createNavigation = app => {
     if (shared.active === 'officers') {
       const prefix = document.createElement('span');
       prefix.className = 'department-prefix';
-      prefix.textContent = 'Time City Police Department / ';
+      $('pageTitle').textContent = app.station.identity().name;
+      prefix.textContent = app.station.identity().english + ' / ';
       $('pageTitle').prepend(prefix);
     }
     $('pageSub').textContent = shared.active === 'settings' && !fullAdmin() ? '雲端儲存 · 備份匯出' : p[2];
@@ -186,7 +186,7 @@ const createNavigation = app => {
     }
     if (shared.active === 'documents') app.documents.renderDocuments();
     if (shared.active === 'robbery') app.robbery.render();
-    if (shared.active === 'ranks') renderRanks();
+    if (shared.active === 'ranks') app.station.render();
     if (shared.active === 'settings') app.archives.renderSettings();
     if (shared.active === 'history') app.archives.renderHistory();
     if (shared.active === 'archives') app.archives.renderArchives();
@@ -201,25 +201,13 @@ const createNavigation = app => {
     return `<div class="empty"><span class="stamp">NO RECORDS</span><strong>${title}</strong><p>${detail}</p>${action ? `<button class="primary" data-action="${action}">${label}</button>` : ''}</div>`;
   }
 
-  function renderRanks() {
-    const items = arr =>
-      arr
-        .map(
-          (r, i) =>
-            `<div class="rank-item"><span class="ranknum">${String(i + 1).padStart(2, '0')}</span><div><strong>${esc(r[0])}</strong><span class="english">${esc(r[1])}</span></div>${arr === ranks ? app.core.rankInsignia(i) : ''}</div>`
-        )
-        .join('');
-    $('view').innerHTML =
-      `<div class="panel"><div class="panel-head"><h2>警察階級 / POLICE RANK</h2><span class="sortnote">01 最高階 · 13 最低階</span></div><div class="rank-list">${items(ranks)}</div></div><div class="panel spaced"><div class="panel-head"><h2>部門職位 / DIVISION ROLE</h2><span class="sortnote">01 最高階 · 04 最低階</span></div><div class="rank-list">${items(roles)}</div></div>`;
-  }
-
   function openModal(code, title, body, handler, saveLabel = '儲存', readOnly = false) {
     if (!shared.isAdmin && !readOnly) return;
     shared.modalReadOnly = readOnly;
     $('modalSave').disabled = false;
     $('modalBody').onpaste = null;
     $('cancelModal').hidden = readOnly;
-    $('modalCode').textContent = code;
+    $('modalCode').textContent = code.replace(/^TCPD(?= \/)/, () => app.station.identity().code);
     $('modalTitle').textContent = title;
     $('modalBody').innerHTML = body + '<div id="formError" class="error" role="alert" hidden></div>';
     $('modalSave').textContent = saveLabel;

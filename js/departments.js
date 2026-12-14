@@ -1,11 +1,11 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 部門、成員及資格
 const createDepartments = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
-  const { roles, $, esc, uid, officerSort, deptSort, getDept, getRole } = app.core;
+  const { ranks } = app.station;
+  const { $, esc, uid, officerSort, deptSort, getDept, getRole } = app.core;
   const { notify, options, empty, openModal, fieldError, commit } = app.navigation;
 
   const guideKeys = ['title', 'duties', 'entry', 'rules'];
@@ -84,7 +84,7 @@ const createDepartments = app => {
     const d = getDept(shared.chosen);
     let list = shared.data.officers
       .filter(o => !app.personnel.isFormer(o) && getRole(o, d.id) !== undefined)
-      .sort((a, b) => getRole(a, d.id) - getRole(b, d.id) || app.core.compareNumber(a, b));
+      .sort((a, b) => app.station.compare(getRole(a, d.id), getRole(b, d.id), 'roles') || app.core.compareNumber(a, b));
     $('view').innerHTML =
       `<div class="division-layout"><nav class="division-index" aria-label="部門選單">${[
         ...shared.data.departments,
@@ -101,7 +101,7 @@ const createDepartments = app => {
           ? `<div class="table-wrap"><table class="department-member-table${isASD(d) ? ' asd-member-table' : ''}"><thead><tr><th scope="col">警員姓名</th><th scope="col">警員編號</th><th scope="col">部門職位</th>${isASD(d) ? '<th scope="col">部門資格</th>' : ''}<th scope="col">備註</th><th scope="col">管理</th></tr></thead><tbody>${list
               .map(o => {
                 const r = getRole(o, d.id);
-                return `<tr><td class="officername"><button type="button" class="officer-link" data-action="open-profile" data-id="${esc(o.id)}" aria-label="檢視 ${esc(o.name)} 個人檔案">${esc(o.name)}</button>${app.personnel.englishNameLine(o)}</td><td class="idtext">${esc(o.number)}</td><td>${app.profile.positionPlate(r, true)}</td>${isASD(d) ? `<td class="asd-qualification">${asdQualificationCell(o, d)}</td>` : ''}<td class="department-note">${app.personnel.displayValue(o.memberships.find(m => m.deptId === d.id)?.note)}</td><td><div class="actions"><button class="small" data-action="edit-member" data-id="${esc(o.id)}">編輯職位／備註</button><button class="small danger" data-action="remove-member" data-id="${esc(o.id)}">移出部門</button></div></td></tr>`;
+                return `<tr><td class="officername"><button type="button" class="officer-link" data-action="open-profile" data-id="${esc(o.id)}" aria-label="檢視 ${esc(o.name)} 個人檔案">${esc(o.name)}</button>${app.personnel.englishNameLine(o)}<span class="department-rank">${app.core.rankInsignia(o.rank)}${esc(ranks[o.rank][0])}</span></td><td class="idtext">${esc(o.number)}</td><td>${app.profile.positionPlate(r, true)}</td>${isASD(d) ? `<td class="asd-qualification">${asdQualificationCell(o, d)}</td>` : ''}<td class="department-note">${app.personnel.displayValue(o.memberships.find(m => m.deptId === d.id)?.note)}</td><td><div class="actions"><button class="small" data-action="edit-member" data-id="${esc(o.id)}">編輯職位／備註</button><button class="small danger" data-action="remove-member" data-id="${esc(o.id)}">移出部門</button></div></td></tr>`;
               })
               .join('')}</tbody></table></div>`
           : empty(
@@ -237,13 +237,14 @@ const createDepartments = app => {
     openModal(
       'DIVISION / ASSIGNMENT',
       o ? '編輯部門職位及備註' : '加入警員',
-      `<p class="sub">部門：${esc(d.name)}</p>${o ? `<p><strong>${esc(o.number)} · ${esc(app.personnel.fullName(o))}</strong></p>` : `<label class="field">搜尋警員<input id="mOfficerSearch" type="search" autocomplete="off" placeholder="輸入警編、中文姓名或英文簡稱…" aria-controls="mOfficer"></label><label class="field">選擇警員<select id="mOfficer" required></select><span id="mOfficerCount" class="member-search-count" role="status" aria-live="polite"></span></label>`}<label class="field">部門職位<select id="mRole">${options(roles, o ? getRole(o, deptId) : 3)}</select></label><label class="field">部門備註<textarea id="mNote" maxlength="1000" placeholder="選填，僅適用於此部門">${esc(o?.memberships.find(m => m.deptId === deptId)?.note ?? '')}</textarea></label>`,
+      `<p class="sub">部門：${esc(d.name)}</p>${o ? `<p><strong>${esc(o.number)} · ${esc(app.personnel.fullName(o))}</strong></p>` : `<label class="field">搜尋警員<input id="mOfficerSearch" type="search" autocomplete="off" placeholder="輸入警編、中文姓名或英文簡稱…" aria-controls="mOfficer"></label><label class="field">選擇警員<select id="mOfficer" required></select><span id="mOfficerCount" class="member-search-count" role="status" aria-live="polite"></span></label>`}<label class="field">部門職位<select id="mRole">${options('roles', o ? getRole(o, deptId) : undefined)}</select></label><label class="field">部門備註<textarea id="mNote" maxlength="1000" placeholder="選填，僅適用於此部門">${esc(o?.memberships.find(m => m.deptId === deptId)?.note ?? '')}</textarea></label>`,
       () => {
         const target = o || shared.data.officers.find(x => x.id === $('mOfficer').value);
         if (!target || (!o && (app.personnel.isFormer(target) || getRole(target, deptId) !== undefined)))
           return fieldError('請選擇尚未加入此部門的在職警員。');
         const role = Number($('mRole').value),
           m = target.memberships.find(m => m.deptId === deptId);
+        if (!app.station.assignable('roles', role, m?.role)) return fieldError('請選擇啟用中的部門職位。');
         const note = $('mNote').value.trim();
         if (m) {
           m.role = role;

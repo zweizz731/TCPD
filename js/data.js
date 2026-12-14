@@ -1,11 +1,10 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 名冊資料格式及驗證
 const createData = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
-  const { roles, uid } = app.core;
+  const { uid } = app.core;
 
   const emptyData = () => ({
     version: 1,
@@ -48,6 +47,7 @@ const createData = app => {
   function validate(x) {
     if (!x || x.version !== 1 || !Array.isArray(x.officers) || !Array.isArray(x.departments))
       throw Error('不是相容的 TCPD 備份格式。');
+    const { ranks, roles } = app.station.validate(x.station);
     const ds = new Set(),
       dn = new Set(),
       os = new Set(),
@@ -100,6 +100,7 @@ const createData = app => {
       count = app.uniforms.baseUniformRanks.length + uniformCategories.length;
     return {
       version: 1,
+      ...(x.station ? { station: x.station } : {}),
       documents: app.documents.validateDocuments(x.documents),
       equipmentIssues: app.issuance.validateIssues(x.equipmentIssues, os),
       vehicles: app.vehicles.validateVehicles(x.vehicles),
@@ -116,7 +117,7 @@ const createData = app => {
         number: o.number,
         rank: o.rank,
         ...app.personnel.extras(app.personnel.fixOriginalDateTypes(o)),
-        rankHighlight: app.personnel.normalizeRankHighlight(o),
+        rankHighlight: app.personnel.normalizeRankHighlight(o, ranks.length),
         addedAt: app.personnel.normalizeAddedAt(o),
         formerAt: app.personnel.normalizeFormerAt(o),
         memberships: o.memberships.map(m => ({

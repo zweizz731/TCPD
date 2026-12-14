@@ -1,4 +1,4 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 手動公告、未讀狀態與歷史公告
@@ -106,6 +106,7 @@ const createAnnouncements = app => {
     for (const role of roles) {
       const badge = document.createElement('span');
       badge.className = 'ann-target ann-target-' + role;
+      badge.dataset.roleName = role;
       badge.textContent = app.permissions.roleNames[role];
       audience.append(badge);
     }

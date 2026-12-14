@@ -1,11 +1,11 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 警員名冊、篩選、快速編輯及人事異動
 const createRoster = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
-  const { roles, $, esc, uid, officerSort, deptSort, getDept } = app.core;
+  const { ranks, roles } = app.station;
+  const { $, esc, uid, officerSort, deptSort, getDept } = app.core;
   const { fullAdmin } = app.permissions;
   const { notify, options, empty, openModal, fieldError, commit } = app.navigation;
 
@@ -221,7 +221,7 @@ const createRoster = app => {
       shared.personnelFilter = '';
     const d = [...shared.data.departments].sort(deptSort);
     $('view').innerHTML =
-      `<div class="panel"><div class="panel-head"><div><div class="eyebrow">${shared.active === 'former' ? 'ARCHIVE FILE / 07' : 'MASTER FILE / 01'}</div><h2>${shared.active === 'former' ? '離職／革職人員名冊' : '在職警員名冊'}</h2></div><span class="sortnote">↓ 警察階級　↑ 警編</span></div><div class="toolbar"><input id="search" aria-label="搜尋警員" placeholder="搜尋姓名、警編、職位、部門或聯絡資訊…" value="${esc(shared.query)}"><select id="rankFilter" aria-label="篩選階級"><option value="">全部階級</option>${ranks.map((r, i) => `<option value="${i}" ${shared.rankFilter === String(i) ? 'selected' : ''}>${esc(r[0])}</option>`).join('')}</select><select id="deptFilter" aria-label="篩選部門"><option value="">全部部門</option><option value="none" ${shared.deptFilter === 'none' ? 'selected' : ''}>無部門資格</option>${d.map(x => `<option value="${esc(x.id)}" ${shared.deptFilter === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div><div class="roster-scroll-note">點擊警員姓名查看個人檔案。拖動下方橫向滑桿可查看右側欄位；名冊內上下捲動時，表頭及左側姓名、警編保持固定。${shared.active === 'officers' ? '　部門資格：綠框＝實際任職，金框＝預設資格；日期：綠字＝升職，紅字＝降職。<div class="rank-highlight-legend"><span><i></i>金底＝近期升職</span><span><i class="demotion-swatch"></i>紅底＝近期降職</span><span><i class="new-officer-swatch"></i>藍底＝近期入職</span><span><i class="promotion-mature-swatch"></i>綠底＝最近一次升職已滿 7 天</span><span>升降職高亮自登記日期的台灣時間 00:00 起算 48 小時；以最近事件為準。期限內恢復原職位會還原原升降職日期。新入職藍底自入職日期的台灣時間 00:00 起算 48 小時。最近一次升降職為升職且已滿 7 天時持續綠底，下一次升職、降職或離職時取消；降職後不恢復綠底，直到再次升職滿 7 天。近期升降職、新入職優先顯示。日期未知不顯示。</span></div>' : '<div class="rank-highlight-legend"><span><i class="demotion-swatch"></i>紅底＝近期離職／革職（自離職日期台灣時間 00:00 起算 48 小時；日期未知不顯示）</span></div>'}</div>${shared.active === 'officers' && shared.isAdmin ? '<p class="sub inline-rank-note">點擊欄位旁的 ✎ 可個別編輯並儲存。選擇職位後會即時更新升降職日期。切換欄位或檢視前請先儲存。</p>' : ''}${shared.isAdmin ? duplicateReport() : ''}${shared.active === 'officers' ? rosterModeBar() : ''}${personnelFilterBar()}<div id="officerRows"></div><div class="panel-foot"><span id="recordCount" hidden></span><span>職位優先、警編次之</span></div></div>`;
+      `<div class="panel"><div class="panel-head"><div><div class="eyebrow">${shared.active === 'former' ? 'ARCHIVE FILE / 07' : 'MASTER FILE / 01'}</div><h2>${shared.active === 'former' ? '離職／革職人員名冊' : '在職警員名冊'}</h2></div><span class="sortnote">↓ 警察階級　↑ 警編</span></div><div class="toolbar"><input id="search" aria-label="搜尋警員" placeholder="搜尋姓名、警編、職位、部門或聯絡資訊…" value="${esc(shared.query)}"><select id="rankFilter" aria-label="篩選階級"><option value="">全部階級</option>${app.station.ordered('ranks').filter(x => x.enabled || shared.data.officers.some(o => o.rank === x.id)).map(x => `<option value="${x.id}" ${shared.rankFilter === String(x.id) ? 'selected' : ''}>${esc(x.zh)}${x.enabled ? '' : '（已停用）'}</option>`).join('')}</select><select id="deptFilter" aria-label="篩選部門"><option value="">全部部門</option><option value="none" ${shared.deptFilter === 'none' ? 'selected' : ''}>無部門資格</option>${d.map(x => `<option value="${esc(x.id)}" ${shared.deptFilter === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div><div class="roster-scroll-note">點擊警員姓名查看個人檔案。拖動下方橫向滑桿可查看右側欄位；名冊內上下捲動時，表頭及左側姓名、警編保持固定。${shared.active === 'officers' ? '　部門資格：綠框＝實際任職，金框＝預設資格；日期：綠字＝升職，紅字＝降職。<div class="rank-highlight-legend"><span><i></i>金底＝近期升職</span><span><i class="demotion-swatch"></i>紅底＝近期降職</span><span><i class="new-officer-swatch"></i>藍底＝近期入職</span><span><i class="promotion-mature-swatch"></i>綠底＝最近一次升職已滿 7 天</span><span>升降職高亮自登記日期的台灣時間 00:00 起算 48 小時；以最近事件為準。期限內恢復原職位會還原原升降職日期。新入職藍底自入職日期的台灣時間 00:00 起算 48 小時。最近一次升降職為升職且已滿 7 天時持續綠底，下一次升職、降職或離職時取消；降職後不恢復綠底，直到再次升職滿 7 天。近期升降職、新入職優先顯示。日期未知不顯示。</span></div>' : '<div class="rank-highlight-legend"><span><i class="demotion-swatch"></i>紅底＝近期離職／革職（自離職日期台灣時間 00:00 起算 48 小時；日期未知不顯示）</span></div>'}</div>${shared.active === 'officers' && shared.isAdmin ? '<p class="sub inline-rank-note">點擊欄位旁的 ✎ 可個別編輯並儲存。選擇職位後會即時更新升降職日期。切換欄位或檢視前請先儲存。</p>' : ''}${shared.isAdmin ? duplicateReport() : ''}${shared.active === 'officers' ? rosterModeBar() : ''}${personnelFilterBar()}<div id="officerRows"></div><div class="panel-foot"><span id="recordCount" hidden></span><span>職位優先、警編次之</span></div></div>`;
     phoneTools();
     $('search').addEventListener('input', e => {
       shared.query = e.target.value;
@@ -286,7 +286,7 @@ const createRoster = app => {
     return (
       app.profile.positionPlate(o.rank) +
       (shared.isAdmin && shared.active === 'officers'
-        ? `<select class="inline-rank-select" data-inline-rank="${esc(o.id)}" aria-label="調整 ${esc(o.name)} 職位" title="選擇職位後立即儲存"><option value="" selected disabled>調整職位 ▾</option>${ranks.map((r, i) => `<option value="${i}" ${i === o.rank ? 'disabled' : ''}>${esc(r[0])}</option>`).join('')}</select>`
+        ? `<select class="inline-rank-select" data-inline-rank="${esc(o.id)}" aria-label="調整 ${esc(o.name)} 職位" title="選擇職位後立即儲存"><option value="" selected disabled>調整職位 ▾</option>${app.station.active('ranks').map(x => `<option value="${x.id}" ${x.id === o.rank ? 'disabled' : ''}>${esc(x.zh)}</option>`).join('')}</select>`
         : '')
     );
   }
@@ -345,7 +345,7 @@ const createRoster = app => {
           .sort(deptSort)
           .map(d => {
             const m = o.memberships.find(x => x.deptId === d.id);
-            return `<div class="quick-member"><label><input type="checkbox" data-quick-dept="${esc(d.id)}" ${m ? 'checked' : ''}>${esc(d.name)}</label><select aria-label="${esc(d.name)} 部門職位" ${m ? '' : 'disabled'}>${options(roles, m?.role ?? 3)}</select></div>`;
+            return `<div class="quick-member"><label><input type="checkbox" data-quick-dept="${esc(d.id)}" ${m ? 'checked' : ''}>${esc(d.name)}</label><select aria-label="${esc(d.name)} 部門職位" ${m ? '' : 'disabled'}>${options('roles', m?.role)}</select></div>`;
           })
           .join('') || '尚無部門'
       }</div>`;
@@ -430,7 +430,7 @@ const createRoster = app => {
           next.memberships = [...form.querySelectorAll('[data-quick-dept]:checked')].map(el => {
             const deptId = el.dataset.quickDept,
               role = Number(el.closest('.quick-member').querySelector('select').value);
-            if (!getDept(deptId) || !Number.isInteger(role) || role < 0 || role >= roles.length)
+            if (!getDept(deptId) || !app.station.assignable('roles', role, o.memberships.find(m => m.deptId === deptId)?.role))
               throw Error('部門或部門職位無效。');
             return {
               ...o.memberships.find(m => m.deptId === deptId),
@@ -543,7 +543,7 @@ const createRoster = app => {
         ? empty('尚無離職／革職人員', '警員登記離職／革職後會自動列入此名冊。')
         : empty(
             '尚無警員檔案',
-            shared.isAdmin ? '新增第一位警員，即可開始建立 TCPD 人事名冊。' : '目前沒有已登記的警員。',
+            shared.isAdmin ? `新增第一位警員，即可開始建立 ${esc(app.station.identity().code)} 人事名冊。` : '目前沒有已登記的警員。',
             'add-officer',
             '＋ 新增警員'
           );
@@ -650,13 +650,13 @@ const createRoster = app => {
     const o = shared.data.officers.find(o => o.id === id);
     const membership = [...shared.data.departments].sort(deptSort).map((d, i) => {
       const m = o?.memberships.find(m => m.deptId === d.id);
-      return `<div class="member-row"><label><input type="checkbox" data-member="${i}" ${m ? 'checked' : ''}>${esc(d.name)}</label><select data-role="${i}" aria-label="${esc(d.name)} 部門職位" ${m ? '' : 'disabled'}>${options(roles, m?.role ?? 3)}</select></div>`;
+      return `<div class="member-row"><label><input type="checkbox" data-member="${i}" ${m ? 'checked' : ''}>${esc(d.name)}</label><select data-role="${i}" aria-label="${esc(d.name)} 部門職位" ${m ? '' : 'disabled'}>${options('roles', m?.role)}</select></div>`;
     });
     const ds = [...shared.data.departments].sort(deptSort);
     openModal(
       'PERSONNEL / RECORD ENTRY',
       o ? '編輯警員' : '新增警員',
-      `<label class="field">警員中文姓名<input id="oName" required maxlength="80" value="${esc(o?.name)}" placeholder="輸入中文姓名"></label><label class="field">英文簡稱<input id="oEnglishName" maxlength="100" value="${esc(o?.englishName)}" placeholder="例如：W.W. Liuli（選填）"></label><label class="field">警員編號<input id="oNumber" required inputmode="numeric" maxlength="20" value="${esc(o?.number)}" placeholder="例如：100"><span class="sub">限 100 至 999 的整數，警編不可重複。</span></label><label class="field">職位<select id="oRank">${options(ranks, o?.rank ?? 12)}</select></label><div><span class="sub">警銜（依職位自動顯示）</span><div id="oInsignia" class="rank-preview">${app.core.rankInsignia(o?.rank ?? 12)}</div></div><div><span class="sub">車輛資格（依階級自動判定）</span><div id="oVehicle" style="margin-top:5px">${app.core.vehicleQualification(o?.rank ?? 12)}</div></div><fieldset><legend>任職部門（可複選）</legend><p class="sub">局長及副局長預設具備所有部門資格；只有勾選的部門才會列入實際任職名冊。</p>${membership.length ? membership.join('') : '<p class="sub">目前尚無部門，可先登記警員，之後再至部門管理新增。</p>'}</fieldset>${profileFields(o)}`,
+      `<label class="field">警員中文姓名<input id="oName" required maxlength="80" value="${esc(o?.name)}" placeholder="輸入中文姓名"></label><label class="field">英文簡稱<input id="oEnglishName" maxlength="100" value="${esc(o?.englishName)}" placeholder="例如：W.W. Liuli（選填）"></label><label class="field">警員編號<input id="oNumber" required inputmode="numeric" maxlength="20" value="${esc(o?.number)}" placeholder="例如：100"><span class="sub">限 100 至 999 的整數，警編不可重複。</span></label><label class="field">職位<select id="oRank">${options('ranks', o?.rank)}</select></label><div><span class="sub">警銜（依職位自動顯示）</span><div id="oInsignia" class="rank-preview">${app.core.rankInsignia(o?.rank ?? app.station.lowest('ranks'))}</div></div><div><span class="sub">車輛資格（依階級自動判定）</span><div id="oVehicle" style="margin-top:5px">${app.core.vehicleQualification(o?.rank ?? app.station.lowest('ranks'))}</div></div><fieldset><legend>任職部門（可複選）</legend><p class="sub">勾選部門後，選擇對應的部門職位。</p>${membership.length ? membership.join('') : '<p class="sub">目前尚無部門，可先登記警員，之後再至部門管理新增。</p>'}</fieldset>${profileFields(o)}`,
       () => {
         const name = $('oName').value.trim(),
           englishName = $('oEnglishName').value.trim(),
@@ -680,6 +680,9 @@ const createRoster = app => {
               ]
             : []
         );
+        if (!app.station.assignable('ranks', rank, o?.rank) ||
+          memberships.some(m => !app.station.assignable('roles', m.role, o?.memberships.find(x => x.deptId === m.deptId)?.role)))
+          return fieldError('請選擇啟用中的階級與部門職位。');
         let profile;
         try {
           profile = readProfile(o);

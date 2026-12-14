@@ -1,10 +1,10 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 領用或兌換裝備表及人員勾選
 const createIssuance = app => {
   const { shared } = app;
-  const { ranks } = app.seeds;
+  const { ranks } = app.station;
   const { $, esc, uid, officerSort } = app.core;
   const { can } = app.permissions;
   const { empty, openModal, confirmModal, fieldError, commit } = app.navigation;

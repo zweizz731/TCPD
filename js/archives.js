@@ -1,4 +1,4 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 歷史資料比對、備份及還原
@@ -17,7 +17,7 @@ const createArchives = app => {
     $('view').innerHTML =
       `<div class="panel"><div class="panel-head"><div><div class="eyebrow">ARCHIVE CONTROL</div><h2>${full ? '資料備份與清除' : '資料備份匯出'}</h2></div></div>
  <div class="settings">${full ? '<div class="notice">匯入會取代目前資料。匯入或清除前，系統會先建立雲端備份。</div>' : ''}
- <div class="split"><div><strong>匯出備份（JSON）</strong><p class="sub">下載目前的警員、部門、警服、裝備、車輛、文件及圖片資料。</p></div><button class="primary" data-action="export">匯出 JSON</button></div>
+ <div class="split"><div><strong>匯出備份（JSON）</strong><p class="sub">下載目前的警局設定、階級表、警員、部門、警服、裝備、車輛、文件及圖片資料。</p></div><button class="primary" data-action="export">匯出 JSON</button></div>
  ${
    full
      ? `<div class="split"><div><strong>匯入備份（JSON）</strong><p class="sub">選擇備份檔並檢查內容，確認後才會取代目前資料。</p></div><button data-action="import">匯入 JSON</button></div>
@@ -28,6 +28,7 @@ const createArchives = app => {
 
   // TCPD V7.0 ARCHIVE / OFFLINE RECOVERY
   const ARCHIVE_LABELS = {
+    station: '警局與階級設定',
     officers: '警員名單',
     departments: '部門',
     uniforms: '基礎警服',
@@ -277,7 +278,7 @@ const createArchives = app => {
     }
     const text = String(value);
     if (change.section === 'officers' && change.field === 'rank' && /^\d{1,2}$/.test(text))
-      return app.seeds.ranks[value]?.[0] ?? text;
+      return app.station.ranks[value]?.[0] ?? text;
     return text.length > 40 || /[\r\n]|^(?:data:|@tcpd-)/i.test(text) ? null : text;
   }
 
@@ -342,6 +343,7 @@ const createArchives = app => {
   function validateImportV7(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('備份必須是 JSON 物件。');
     const allowed = new Set(Object.keys(app.data.emptyData()));
+    allowed.add('station');
     for (const k of Object.keys(raw)) if (!allowed.has(k)) throw Error('無法辨識的備份欄位：' + k);
     for (const k of ['officers', 'departments'])
       if (!Array.isArray(raw[k])) throw Error('缺少必要資料：' + k);

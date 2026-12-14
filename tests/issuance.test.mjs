@@ -11,7 +11,7 @@ function setup(items = []) {
   const fields = { view: {}, modalTitle: {} };
   const app = {
     shared,
-    seeds: { ranks: { 5: ['警員', 'Officer'] } },
+    station: { ranks: { 5: ['警員', 'Officer'] } },
     personnel: { isFormer: () => false, englishNameLine: () => '' },
     core: { $: id => fields[id], esc: String, uid: () => 'r' + data.equipmentIssues.length },
     permissions: { can: key => shared.isAdmin && key === 'issuance', readonlyRender: fn => fn },

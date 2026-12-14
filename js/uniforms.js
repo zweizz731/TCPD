@@ -1,4 +1,4 @@
-/* TCPD-V7.53 */
+/* TCPD-V7.54 */
 'use strict';
 
 // 警服與部門制服
@@ -111,6 +111,8 @@ const createUniforms = app => {
 
   function syncUniformCategories() {
     uniformRanks = [...uniformBase(), ...(uniformStore().uniformCategories || [])];
+    // 只替換內建分類的顯示名稱，保留服裝識別碼及自行新增的分類。
+    if (!inDepartmentUniform()) ranks.forEach((_, i) => uniformRanks[i] = app.station.ranks[i]);
     uniformStore().uniformOrder = normalizeUniformOrder(
       uniformStore().uniformOrder,
       uniformRanks.length,
