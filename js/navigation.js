@@ -1,4 +1,4 @@
-/* TCPD-V7.55 */
+/* TCPD-V7.56 */
 'use strict';
 
 // 頁面切換、導覽與共用對話框
@@ -92,14 +92,96 @@ const createNavigation = app => {
     $('siteMenu').classList.toggle('menu-open', open);
   }
 
-  function setTab(tab) {
-    if (tab === 'history' && !can('history')) return;
-    if (
-      (!shared.isAdmin && ['settings', 'history', 'archives'].includes(tab)) ||
-      (tab === 'archives' && !fullAdmin()) ||
-      (shared.offlineMode && ['history', 'archives'].includes(tab))
-    )
+  function canVisit(tab) {
+    if (!Object.hasOwn(pages, tab)) return false;
+    if (tab === 'history') return can('history') && !shared.offlineMode;
+    if (tab === 'archives') return fullAdmin() && !shared.offlineMode;
+    if (tab === 'settings') return shared.isAdmin;
+    return true;
+  }
+
+  function addressTab() {
+    const tab = location.hash.slice(1);
+    return Object.hasOwn(pages, tab) ? tab : 'dashboard';
+  }
+
+  function pageLink(tab) {
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = tab;
+    return url.href;
+  }
+
+  // 只有點選選單才增加瀏覽紀錄。同步、登出和內部轉頁只校正目前的網址。
+  let loginTarget = null;
+  function syncAddress(push = false) {
+    const hash = '#' + shared.active;
+    if (loginTarget || location.hash === hash) return;
+    if (!push && !location.hash && shared.active === 'dashboard') return;
+    try {
+      if (push) history.pushState(null, '', hash);
+      else history.replaceState(history.state, '', hash);
+    } catch {
+      if (push) location.hash = hash;
+      else location.replace(hash);
+    }
+  }
+
+  function followAddress(initial = false) {
+    const tab = addressTab();
+    if (loginTarget && $('loginDialog').open) {
+      // 登入途中切到另一個管理頁連結，沿用目前的登入視窗。
+      if (!canVisit(tab)) {
+        loginTarget = tab;
+        return;
+      }
+      $('loginDialog').close();
+    }
+    if (!initial && document.querySelector('dialog[open]')) return syncAddress();
+    if (!canVisit(tab)) {
+      if (shared.isAdmin || shared.localPreview) return syncAddress();
+      loginTarget = tab;
+      $('adminToggle').click();
       return;
+    }
+    if (initial) shared.active = tab;
+    else if (shared.active !== tab) setTab(tab, false);
+    syncAddress();
+  }
+
+  function startRoute() {
+    window.addEventListener('hashchange', () => followAddress());
+    $('loginDialog').addEventListener('close', () => {
+      if (!loginTarget) return;
+      const tab = loginTarget;
+      loginTarget = null;
+      if (addressTab() === tab && canVisit(tab)) setTab(tab, false);
+      syncAddress();
+      // 初次讀取可能因登入視窗開啟而暫停。
+      if (!shared.cloudReady) void app.supabase.pullCloud(true);
+    });
+    followAddress(true);
+  }
+
+  async function copyPageLink() {
+    const url = pageLink(shared.active);
+    const title = document.querySelector('.nav [aria-current="page"]').textContent;
+    try {
+      await navigator.clipboard.writeText(url);
+      notify(`已複製「${title}」連結`);
+    } catch {
+      const dialog = app.settings.makeV78Dialog('pageLinkDialog', '複製頁面連結');
+      const body = dialog.querySelector('[data-v78-body]');
+      body.innerHTML = '<label class="field">請複製下方網址<input type="text" readonly></label>';
+      const input = body.querySelector('input');
+      input.value = url;
+      input.focus();
+      input.select();
+    }
+  }
+
+  function setTab(tab, push = true) {
+    if (!canVisit(tab)) return;
     if (shared.active === 'uniform' || app.uniforms.inDepartmentUniform()) {
       if (!app.uniforms.leaveUniformEdit()) return;
       shared.uniformEditing = false;
@@ -113,6 +195,7 @@ const createNavigation = app => {
     shared.profileId = null;
     shared.active = tab;
     shared.query = shared.rankFilter = shared.deptFilter = shared.personnelFilter = '';
+    if (push) syncAddress(true);
     render();
     if ($('menuToggle').offsetWidth) {
       setMenu(false);
@@ -121,21 +204,19 @@ const createNavigation = app => {
     }
   }
 
+  let displayedTab;
   function render() {
     app.station.apply();
-    if (shared.active === 'history' && !can('history')) shared.active = 'officers';
     $('permissionAdmin').hidden = !fullAdmin() || shared.offlineMode;
-    if (
-      (!shared.isAdmin && ['settings', 'history', 'archives'].includes(shared.active)) ||
-      (shared.active === 'archives' && !fullAdmin())
-    ) {
+    if (!canVisit(shared.active)) {
       shared.active = 'officers';
       shared.profileId = null;
       shared.query = shared.rankFilter = shared.deptFilter = shared.personnelFilter = '';
     }
-    document.querySelector('[data-tab="settings"]').hidden = !shared.isAdmin;
-    document.querySelector('[data-tab="history"]').hidden = !can('history') || shared.offlineMode;
-    document.querySelector('[data-tab="archives"]').hidden = !fullAdmin() || shared.offlineMode;
+    if (displayedTab !== shared.active) syncAddress();
+    displayedTab = shared.active;
+    for (const tab of ['settings', 'history', 'archives'])
+      document.querySelector(`[data-tab="${tab}"]`).hidden = !canVisit(tab);
     app.offline.offlineButtons();
     const p = pages[shared.active];
     document.body.classList.toggle('readonly', !shared.isAdmin);
@@ -274,8 +355,15 @@ const createNavigation = app => {
     const menuOpen = () => toggle.getAttribute('aria-expanded') === 'true';
     $('pageTitle').tabIndex = -1;
     toggle.onclick = () => setMenu(!menuOpen());
-    sidebar.querySelectorAll('[data-shortcut]').forEach(b => {
-      b.onclick = () => setTab(b.dataset.shortcut);
+    $('copyPageLink').onclick = copyPageLink;
+    sidebar.querySelectorAll('[data-tab], [data-shortcut]').forEach(link => {
+      const tab = link.dataset.tab || link.dataset.shortcut;
+      if (location.search) link.href = pageLink(tab);
+      link.onclick = e => {
+        if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        setTab(tab);
+      };
     });
     const dismiss = e => {
       if (menuOpen() && !sidebar.contains(e.target)) setMenu(false);
@@ -298,7 +386,7 @@ const createNavigation = app => {
     notify,
     options,
     metrics,
-    setTab,
+    startRoute,
     render,
     empty,
     openModal,

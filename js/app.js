@@ -1,4 +1,4 @@
-/* TCPD-V7.55 */
+/* TCPD-V7.56 */
 'use strict';
 
 // 建立功能模組、註冊事件並啟動網站
@@ -55,8 +55,7 @@
     app.offline.bindEvents();
     app.permissions.bindEvents();
     app.announcements.bindEvents();
-    if (location.hash === '#robbery') shared.active = 'robbery';
-    if (location.hash === '#signups') shared.active = 'signups';
+    app.navigation.startRoute();
 
     // 取得初始資料並維持原本的刷新週期。
     setInterval(() => void app.settings.refreshV78Config(), 10000);

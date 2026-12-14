@@ -1,4 +1,4 @@
-/* TCPD-V7.55 */
+/* TCPD-V7.56 */
 'use strict';
 
 // 跨頁面操作及表單事件
@@ -33,9 +33,6 @@ const createActions = app => {
                   ? app.documents.documentModal()
                   : app.departments.departmentModal();
     };
-    document
-      .querySelectorAll('[data-tab]')
-      .forEach(b => (b.onclick = () => app.navigation.setTab(b.dataset.tab)));
     $('view').addEventListener('change', e => {
       const box = e.target.closest('input[data-asd-qualification]');
       if (box) {
