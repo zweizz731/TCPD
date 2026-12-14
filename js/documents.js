@@ -1,4 +1,4 @@
-/* TCPD-V7.52 */
+/* TCPD-V7.53 */
 'use strict';
 
 // 警用文件與罰則編輯
@@ -109,7 +109,10 @@ const createDocuments = app => {
     } catch (e) {
       return notify(e.message);
     }
-    let draft = fineRulesFor(d);
+    // 驗證時已複製每一筆。只在開啟時排序顯示清單，新增列留在底部方便輸入。
+    const original = fineRulesFor(d);
+    const byCode = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+    const draft = original.slice().sort((a, b) => byCode.compare(a.id, b.id));
     openModal(
       'FINE CALCULATOR / RULE MANAGEMENT',
       '維護罰則清單',
@@ -117,7 +120,8 @@ const createDocuments = app => {
       () => {
         try {
           app.permissions.permissionGuard('documents');
-          const rows = app.fines.validateFineRules(draft);
+          // 既有列共用草稿物件，依原順序儲存，避免只因畫面排序就觸發計算器更新。
+          const rows = app.fines.validateFineRules(original.concat(draft.slice(original.length)));
           d.fineRules = rows;
           commit('罰則已送出，請確認雲端同步狀態。');
         } catch (e) {
@@ -136,7 +140,7 @@ const createDocuments = app => {
         rows
           .map(
             ({ r, i }) =>
-              `<div class="document-card" style="margin:8px 0;padding:10px"><div class="sub">第 ${i + 1} 筆</div><div style="display:grid;grid-template-columns:minmax(80px,1fr) minmax(150px,3fr);gap:8px"><label class="field">編號<input data-fine-index="${i}" data-fine-field="id" value="${esc(r.id)}" maxlength="8"></label><label class="field">罰則名稱<input data-fine-index="${i}" data-fine-field="name" value="${esc(r.name)}" maxlength="120"></label><label class="field">罰款金額<input data-fine-index="${i}" data-fine-field="f" type="number" min="0" max="100000000" step="1" value="${esc(r.f)}"></label><label class="field">刑期（月）<input data-fine-index="${i}" data-fine-field="m" type="number" min="0" max="100000" step="1" value="${esc(r.m)}"></label></div>${i >= fineRulesFor(d).length ? `<button type="button" data-fine-remove="${i}">移除未儲存新增項目</button>` : ''}</div>`
+              `<div class="document-card" style="margin:8px 0;padding:10px"><div class="sub">第 ${i + 1} 筆</div><div style="display:grid;grid-template-columns:minmax(80px,1fr) minmax(150px,3fr);gap:8px"><label class="field">編號<input data-fine-index="${i}" data-fine-field="id" value="${esc(r.id)}" maxlength="8"></label><label class="field">罰則名稱<input data-fine-index="${i}" data-fine-field="name" value="${esc(r.name)}" maxlength="120"></label><label class="field">罰款金額<input data-fine-index="${i}" data-fine-field="f" type="number" min="0" max="100000000" step="1" value="${esc(r.f)}"></label><label class="field">刑期（月）<input data-fine-index="${i}" data-fine-field="m" type="number" min="0" max="100000" step="1" value="${esc(r.m)}"></label></div>${i >= original.length ? `<button type="button" data-fine-remove="${i}">移除未儲存新增項目</button>` : ''}</div>`
           )
           .join('') || '<p class="sub">沒有符合條件的罰則。</p>';
     };

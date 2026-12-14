@@ -1,4 +1,4 @@
-/* TCPD-V7.52 */
+/* TCPD-V7.53 */
 'use strict';
 
 // 獨立罰金計算器的載入與同步
@@ -95,7 +95,7 @@ const createFines = app => {
       if (
         !r ||
         typeof r.id !== 'string' ||
-        !/^[A-I][0-9]{1,4}[A-Za-z]{0,3}$/i.test(r.id) ||
+        !/^[A-Z][0-9]{1,4}[A-Za-z]{0,3}$/i.test(r.id) ||
         typeof r.name !== 'string' ||
         !r.name.trim() ||
         r.name.length > 120 ||
@@ -107,7 +107,7 @@ const createFines = app => {
         r.m > 100000
       )
         throw Error(
-          '罰則格式錯誤：編號須為 A–I 類別加數字（可含字尾），名稱必填，罰款與刑期須為非負整數。'
+          '編號須為 A–Z 的一個字母加 1 至 4 位數字，可附加最多 3 個字母。名稱必填，罰款與刑期須為非負整數。'
         );
       const id = r.id[0].toUpperCase() + r.id.slice(1);
       if (ids.has(id.toLowerCase())) throw Error('罰則編號重複：' + id);
