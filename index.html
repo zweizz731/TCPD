@@ -1,16 +1,16 @@
-<!doctype html><!-- TCPD-V7.57 -->
+<!doctype html><!-- TCPD-V7.58 -->
 <html lang="zh-Hant">
-<head><meta charset="utf-8"><meta name="tcpd-site-version" content="7.57">
-<script data-tcpd src="js/route.js?v=7.57"></script>
+<head><meta charset="utf-8"><meta name="tcpd-site-version" content="7.58">
+<script data-tcpd src="js/route.js?v=7.58"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TCPD List</title><link rel="icon" type="image/png" sizes="64x64" href="assets/logos/favicon-00-289f7de81a104696a36565a8c15f337207e0287a8938a65a0e744b7928d84dad.png">
-<link id="tcpdStyles" rel="stylesheet" href="css/style.css?v=7.57"></head>
+<link id="tcpdStyles" rel="stylesheet" href="css/style.css?v=7.58"></head>
 <body class="readonly"><div class="shell"><aside class="sidebar"><div class="brand"><img class="brand-logo" src="assets/logos/tcpd-00-1c1cb6f076252ac8e49b38249750fbe672f558d9419d4670e612e22d62c42e0f.webp" alt="TCPD LOGO"><div class="brand-text"><strong>TCPD</strong><span class="brand-subtitle">警務管理系統</span></div>
 <div class="mobile-links">
  <a href="#dashboard" data-shortcut="dashboard">總覽</a>
  <a href="#officers" data-shortcut="officers">名冊</a>
  <button type="button" id="menuToggle" aria-expanded="false" aria-controls="siteMenu"><span aria-hidden="true"></span>選單</button>
 </div></div>
-<div id="siteMenu"><div class="nav-label">RECORDS / 檔案系統</div><nav class="nav" aria-label="主選單"><a href="#dashboard" data-tab="dashboard" class="active" aria-current="page">警務總覽</a><a href="#officers" data-tab="officers">警員名冊</a><a href="#former" data-tab="former">離職／革職名冊</a><a href="#uniform" data-tab="uniform">基礎警服</a><a href="#departments" data-tab="departments">部門管理</a><a href="#equipment" data-tab="equipment">警用裝備清單</a><a href="#issuance" data-tab="issuance">領用或兌換裝備表</a><a href="#signups" data-tab="signups">行動報名</a><a href="#vehicles" data-tab="vehicles">警用車輛</a><a href="#documents" data-tab="documents">警用文件</a><a href="#robbery" data-tab="robbery">搶案規則</a><a href="#ranks" data-tab="ranks">階級表</a><a href="#history" data-tab="history" hidden>歷史更動紀錄</a><a href="#archives" data-tab="archives" hidden>備份與還原</a><a href="#settings" data-tab="settings" hidden>資料管理</a></nav></div><div class="foot">PERSONNEL RECORDS SYSTEM<br>TERMINAL / 1980s EDITION · V7.57<br><span style="color:var(--gold)">◈ <span data-station-code>TCPD</span> · INTERNAL RECORD</span></div></aside>
+<div id="siteMenu"><div class="nav-label">RECORDS / 檔案系統</div><nav class="nav" aria-label="主選單"><a href="#dashboard" data-tab="dashboard" class="active" aria-current="page">警務總覽</a><a href="#officers" data-tab="officers">警員名冊</a><a href="#former" data-tab="former">離職／革職名冊</a><a href="#uniform" data-tab="uniform">基礎警服</a><a href="#departments" data-tab="departments">部門管理</a><a href="#equipment" data-tab="equipment">警用裝備清單</a><a href="#issuance" data-tab="issuance">領用或兌換裝備表</a><a href="#signups" data-tab="signups">行動報名</a><a href="#vehicles" data-tab="vehicles">警用車輛</a><a href="#documents" data-tab="documents">警用文件</a><a href="#robbery" data-tab="robbery">搶案規則</a><a href="#ranks" data-tab="ranks">階級表</a><a href="#history" data-tab="history" hidden>歷史更動紀錄</a><a href="#archives" data-tab="archives" hidden>備份與還原</a><a href="#settings" data-tab="settings" hidden>資料管理</a></nav></div><div class="foot">PERSONNEL RECORDS SYSTEM<br>TERMINAL / 1980s EDITION · V7.58<br><span style="color:var(--gold)">◈ <span data-station-code>TCPD</span> · INTERNAL RECORD</span></div></aside>
 <main class="main"><div class="topline"><div class="status" id="status"><span class="dot"></span><span id="statusText">CLOUD / 等待同步</span></div><div class="top-actions"><time class="clock" id="clock"></time><span id="accessMode" class="access-mode">警員</span><button type="button" id="announcementHistoryOpen" aria-haspopup="dialog">歷史公告</button><button type="button" id="announcementAdmin" aria-haspopup="dialog" hidden>發布公告</button><button type="button" id="highlightSettings" hidden>高亮／公告設定</button><button type="button" id="permissionAdmin" hidden>後台</button><button type="button" id="adminToggle" class="primary">登入管理</button></div></div><div id="warning" class="notice" hidden></div><div id="cloudTools" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><span id="realtimeStatus" class="access-mode" role="status" aria-live="polite">REALTIME / 連線中</span><button id="cloudRefresh" type="button" class="small">同步最新資料</button><button id="cloudRetry" type="button" class="small" hidden>重試上傳</button><button id="cloudBackup" type="button" class="small" hidden>下載未同步備份</button><button id="cloudDiscard" type="button" class="small danger" hidden>放棄未同步變更並載入雲端</button><button id="offlineToggle" type="button" class="small" hidden>進入離線模式</button><button id="offlineExit" type="button" class="small" hidden>離線結束／嘗試同步</button><button id="offlineDraft" type="button" class="small" hidden>處理離線草稿</button><button id="offlineDownload" type="button" class="small" hidden>下載離線草稿</button><button id="offlineFileButton" hidden type="button" class="small">載入本機備份（唯讀）</button><input id="offlineFile" type="file" accept=".json,application/json" hidden></div><header class="hero"><div><div class="eyebrow" id="sectionCode">00 / PERSONNEL OVERVIEW</div><div class="page-heading"><h1 id="pageTitle">警務總覽</h1>
 <button type="button" id="copyPageLink" aria-label="複製連結" title="複製連結"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 15l6-6M13.5 6.5l2-2A4.24 4.24 0 0 1 21.5 10.5l-3.8 3.8a4.25 4.25 0 0 1-5.9 0M10.5 17.5l-2 2a4.24 4.24 0 0 1-6-6l3.8-3.8a4.25 4.25 0 0 1 5.9 0"/></svg><span>複製連結</span></button></div><p class="sub" id="pageSub">即時名冊統計 · 職位分布 · 人事異動</p></div><button class="primary" id="mainAction" hidden></button></header><div class="metrics" id="metrics"></div><section id="view"></section></main></div>
 <dialog id="loginDialog" aria-labelledby="loginTitle"><form id="loginForm"><div class="dialog-head"><div><div class="eyebrow"><span data-station-code>TCPD</span> / ACCESS CONTROL</div><h2 id="loginTitle">登入管理</h2></div><button type="button" id="loginClose" aria-label="關閉">✕</button></div><div class="dialog-body"><label class="field">管理密碼<input id="adminPassword" type="password" required autocomplete="current-password" placeholder="輸入密碼"></label><div id="loginError" class="error" role="alert" hidden>密碼錯誤，請重新輸入。</div></div><div class="dialog-foot"><button type="button" id="loginCancel">取消</button><button type="submit" class="primary">登入</button></div></form></dialog><dialog id="modal"><form id="modalForm"><div class="dialog-head"><div><div class="eyebrow" id="modalCode"></div><h2 id="modalTitle"></h2></div><button type="button" id="closeModal" aria-label="關閉">✕</button></div><div class="dialog-body" id="modalBody"></div><div class="dialog-foot"><button type="button" id="cancelModal">取消</button><button type="submit" class="primary" id="modalSave">儲存</button></div></form></dialog><div class="toast" id="toast" role="status" hidden></div><input type="file" id="importFile" accept=".json,application/json" hidden>
@@ -26,37 +26,37 @@
 </dialog>
 <dialog id="announcementManage" aria-labelledby="announcementManageTitle"><div class="dialog-head"><div><div class="eyebrow"><span data-station-code>TCPD</span> / ANNOUNCEMENTS</div><h2 id="announcementManageTitle">公告發布</h2></div><button type="button" id="announcementClose">關閉</button></div><div class="dialog-body"><form id="announcementForm"><label class="field">公告內容<textarea id="announcementBody" maxlength="4000" rows="6" required placeholder="請輸入要發布的公告文字…"></textarea></label><fieldset class="announcement-audience"><legend>發布對象（可複選）</legend><label><input type="checkbox" id="announcementVisitors"> <span data-role-name="viewer"></span></label><label><input type="checkbox" id="announcementStandard"> <span data-role-name="standard"></span></label></fieldset><p class="sub">若同時選擇兩種對象，已在此瀏覽器確認的公告，登入後不會再次顯示。</p><button type="submit" class="primary" id="announcementPublish">發布公告</button><p id="announcementManageResult" role="status" aria-live="polite"></p></form><hr><h3>撤回管理（最近 100 則，含已撤回公告）</h3><div id="announcementList" aria-live="polite"></div></div></dialog>
 
-<script defer data-tcpd src="js/config.js?v=7.57"></script>
-<script defer data-tcpd src="js/fines.js?v=7.57"></script>
-<script defer data-tcpd src="js/seeds.js?v=7.57"></script>
-<script defer data-tcpd src="js/core.js?v=7.57"></script>
-<script defer data-tcpd src="js/permissions.js?v=7.57"></script>
-<script defer data-tcpd src="js/settings.js?v=7.57"></script>
-<script defer data-tcpd src="js/data.js?v=7.57"></script>
-<script defer data-tcpd src="js/images.js?v=7.57"></script>
-<script defer data-tcpd src="js/personnel.js?v=7.57"></script>
-<script defer data-tcpd src="js/navigation.js?v=7.57"></script>
-<script defer data-tcpd src="js/roster.js?v=7.57"></script>
-<script defer data-tcpd src="js/profile.js?v=7.57"></script>
-<script defer data-tcpd src="js/dashboard.js?v=7.57"></script>
-<script defer data-tcpd src="js/departments.js?v=7.57"></script>
-<script defer data-tcpd src="js/uniforms.js?v=7.57"></script>
-<script defer data-tcpd src="js/catalog.js?v=7.57"></script>
-<script defer data-tcpd src="js/equipment.js?v=7.57"></script>
-<script defer data-tcpd src="js/issuance.js?v=7.57"></script>
-<script defer data-tcpd src="js/signups.js?v=7.57"></script>
-<script defer data-tcpd src="js/vehicles.js?v=7.57"></script>
-<script defer data-tcpd src="js/documents.js?v=7.57"></script>
-<script defer data-tcpd src="js/robbery.js?v=7.57"></script>
-<script defer data-tcpd src="js/announcements.js?v=7.57"></script>
-<script defer data-tcpd src="js/notices.js?v=7.57"></script>
-<script defer data-tcpd src="js/ticker.js?v=7.57"></script>
-<script defer data-tcpd src="js/promotions.js?v=7.57"></script>
-<script defer data-tcpd src="js/supabase.js?v=7.57"></script>
-<script defer data-tcpd src="js/archives.js?v=7.57"></script>
-<script defer data-tcpd src="js/offline.js?v=7.57"></script>
-<script defer data-tcpd src="js/actions.js?v=7.57"></script>
-<script defer data-tcpd src="js/version.js?v=7.57"></script>
-<script defer data-tcpd src="js/station.js?v=7.57"></script>
-<script defer data-tcpd src="js/app.js?v=7.57"></script>
+<script defer data-tcpd src="js/config.js?v=7.58"></script>
+<script defer data-tcpd src="js/fines.js?v=7.58"></script>
+<script defer data-tcpd src="js/seeds.js?v=7.58"></script>
+<script defer data-tcpd src="js/core.js?v=7.58"></script>
+<script defer data-tcpd src="js/permissions.js?v=7.58"></script>
+<script defer data-tcpd src="js/settings.js?v=7.58"></script>
+<script defer data-tcpd src="js/data.js?v=7.58"></script>
+<script defer data-tcpd src="js/images.js?v=7.58"></script>
+<script defer data-tcpd src="js/personnel.js?v=7.58"></script>
+<script defer data-tcpd src="js/navigation.js?v=7.58"></script>
+<script defer data-tcpd src="js/roster.js?v=7.58"></script>
+<script defer data-tcpd src="js/profile.js?v=7.58"></script>
+<script defer data-tcpd src="js/dashboard.js?v=7.58"></script>
+<script defer data-tcpd src="js/departments.js?v=7.58"></script>
+<script defer data-tcpd src="js/uniforms.js?v=7.58"></script>
+<script defer data-tcpd src="js/catalog.js?v=7.58"></script>
+<script defer data-tcpd src="js/equipment.js?v=7.58"></script>
+<script defer data-tcpd src="js/issuance.js?v=7.58"></script>
+<script defer data-tcpd src="js/signups.js?v=7.58"></script>
+<script defer data-tcpd src="js/vehicles.js?v=7.58"></script>
+<script defer data-tcpd src="js/documents.js?v=7.58"></script>
+<script defer data-tcpd src="js/robbery.js?v=7.58"></script>
+<script defer data-tcpd src="js/announcements.js?v=7.58"></script>
+<script defer data-tcpd src="js/notices.js?v=7.58"></script>
+<script defer data-tcpd src="js/ticker.js?v=7.58"></script>
+<script defer data-tcpd src="js/promotions.js?v=7.58"></script>
+<script defer data-tcpd src="js/supabase.js?v=7.58"></script>
+<script defer data-tcpd src="js/archives.js?v=7.58"></script>
+<script defer data-tcpd src="js/offline.js?v=7.58"></script>
+<script defer data-tcpd src="js/actions.js?v=7.58"></script>
+<script defer data-tcpd src="js/version.js?v=7.58"></script>
+<script defer data-tcpd src="js/station.js?v=7.58"></script>
+<script defer data-tcpd src="js/app.js?v=7.58"></script>
 </body></html>

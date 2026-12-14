@@ -1,4 +1,4 @@
-/* TCPD-V7.57 */
+/* TCPD-V7.58 */
 'use strict';
 
 // 角色權限、操作檢查及權限設定
@@ -99,9 +99,12 @@ const createPermissions = app => {
 
   const restrictedArchiveActions = new Set(['import', 'reset']);
 
+  const labelField = `<label class="field">辨識名稱（選填）<input type="text" name="credentialLabel" maxlength="24"
+    placeholder="例如：夜班小組，請勿輸入密碼" autocomplete="off"></label>`;
+  const passwordAccess = () => fullAdmin() && !!shared.authToken && !shared.offlineMode && !shared.localPreview;
+
   function openPasswordForm(parent) {
-    if (!parent.open || !fullAdmin() || !shared.authToken || shared.offlineMode || shared.localPreview ||
-        $('addPasswordDialog')) return;
+    if (!parent.open || !passwordAccess() || $('addPasswordDialog')) return;
     const epoch = shared.accessEpoch;
     const dlg = document.createElement('dialog');
     dlg.id = 'addPasswordDialog';
@@ -110,6 +113,7 @@ const createPermissions = app => {
       <header class="dialog-head"><h2 id="addPasswordTitle">新增${esc(roleNames.standard)}密碼</h2></header>
       <div class="dialog-body">
         <p>新增一組「${esc(roleNames.standard)}」登入密碼，原有密碼會保留。</p>
+        ${labelField}
         <label class="field">新密碼<input type="password" name="password" required autocomplete="new-password" autocapitalize="none" spellcheck="false" aria-describedby="passwordGuide"></label>
         <p class="sub" id="passwordGuide">12 至 72 個半形字元，須包含英文字母與數字，不含空白。英文字母不分大小寫。</p>
         <label class="field">確認新密碼<input type="password" name="repeat" required autocomplete="new-password" autocapitalize="none" spellcheck="false"></label>
@@ -121,8 +125,7 @@ const createPermissions = app => {
     const form = dlg.querySelector('form'), first = form.elements.password, repeat = form.elements.repeat;
     const submit = form.querySelector('[type="submit"]'), cancel = form.querySelector('[type="button"]');
     const error = $('addPasswordError');
-    const current = () => parent.open && dlg.open && epoch === shared.accessEpoch &&
-      fullAdmin() && shared.authToken && !shared.offlineMode && !shared.localPreview;
+    const current = () => parent.open && dlg.open && epoch === shared.accessEpoch && passwordAccess();
     const fail = message => {
       error.textContent = message;
       error.hidden = false;
@@ -137,6 +140,7 @@ const createPermissions = app => {
     form.onsubmit = async e => {
       e.preventDefault();
       if (!current() || submit.disabled) return;
+      const label = form.elements.credentialLabel.value.trim();
       const password = first.value.toLowerCase();
       if (!app.supabase.validNewPassword(password)) {
         first.focus();
@@ -146,25 +150,134 @@ const createPermissions = app => {
         repeat.select();
         return fail('兩次輸入的密碼不一致。');
       }
+      if (label.toLowerCase() === password) return fail('請勿用密碼作為辨識名稱。');
       error.hidden = true;
-      submit.disabled = cancel.disabled = first.disabled = repeat.disabled = true;
+      submit.disabled = cancel.disabled = first.disabled = repeat.disabled = form.elements.credentialLabel.disabled = true;
       submit.textContent = '新增中…';
       form.reset();
       try {
-        await app.supabase.addStandardPassword(password);
+        await app.supabase.addStandardPassword(password, label);
         if (!current()) return;
         dlg.close();
         $('permissionResult').textContent = '已新增登入密碼，原有密碼仍可使用。';
       } catch (err) {
         if (current()) fail(err.name === 'Error' ? err.message : '無法確認新增結果，請檢查連線後再試。');
       } finally {
-        submit.disabled = cancel.disabled = first.disabled = repeat.disabled = false;
+        submit.disabled = cancel.disabled = first.disabled = repeat.disabled = form.elements.credentialLabel.disabled = false;
         submit.textContent = '確認新增';
         if (dlg.open) first.focus();
       }
     };
     dlg.showModal();
     first.focus();
+  }
+
+  function openPasswordManager(parent) {
+    if (!parent.open || !passwordAccess() || $('passwordManager')) return;
+    const epoch = shared.accessEpoch;
+    const dlg = document.createElement('dialog');
+    dlg.id = 'passwordManager';
+    dlg.setAttribute('aria-labelledby', 'passwordManagerTitle');
+    dlg.innerHTML = `<header class="dialog-head"><h2 id="passwordManagerTitle">${esc(roleNames.standard)}登入密碼</h2>
+      <button type="button" data-close>關閉</button></header>
+      <div class="dialog-body"><div class="password-summary">
+        <strong id="passwordCount">登入密碼</strong><button type="button" class="small" data-reload>重新整理</button>
+      </div><p id="passwordStatus" role="status"></p><div id="passwordList"></div></div>`;
+    document.body.append(dlg);
+    const list = $('passwordList'), status = $('passwordStatus'), count = $('passwordCount');
+    const close = dlg.querySelector('[data-close]');
+    const current = () => parent.open && dlg.open && epoch === shared.accessEpoch && passwordAccess();
+    const displayDate = new Intl.DateTimeFormat('sv-SE', {
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
+    const date = value => value ? displayDate.format(new Date(value)).replaceAll('-', '/') : '尚未登入';
+    let busy = false, entries = [];
+    function message(text, error = false) {
+      status.classList.toggle('error', error);
+      status.textContent = text;
+    }
+    function draw() {
+      count.textContent = `共 ${entries.length} 組`;
+      list.innerHTML = '';
+      if (!entries.length) list.innerHTML = '<p class="record-empty">目前沒有登入密碼。</p>';
+      for (const entry of entries) {
+        const row = document.createElement('article');
+        row.className = 'password-entry';
+        const title = entry.label || (entry.original ? '原始密碼' : '未命名密碼');
+        const code = '#' + entry.id.slice(-8).toUpperCase();
+        row.innerHTML = `<div class="password-info">
+          <div class="password-name"><strong>${esc(title)}</strong><span>${esc(code)}</span></div>
+          <div>建立時間　${esc(date(entry.createdAt))}</div>
+          <div>最後登入　${esc(date(entry.lastLogin))}</div></div>
+          <div class="password-actions"><button type="button" data-rename>修改名稱</button>
+          <button type="button" class="danger" data-delete>刪除</button></div>`;
+        list.append(row);
+        const edit = deleting => {
+          if (busy || !current()) return;
+          message('');
+          list.querySelector('form')?.remove();
+          const form = document.createElement('form');
+          form.innerHTML = deleting
+            ? `<p>確定刪除「${esc(title)}」${esc(code)}？這組密碼將無法再登入，已登入的裝置也會失去管理權限。刪除後無法復原。</p>`
+            : labelField;
+          if (!deleting) form.elements.credentialLabel.value = entry.label;
+          const actions = document.createElement('div');
+          actions.className = 'password-actions';
+          actions.innerHTML = `<button type="button">取消</button><button type="submit" class="${deleting ? 'danger' : 'primary'}">${deleting ? '確認刪除' : '儲存名稱'}</button>`;
+          actions.firstElementChild.onclick = () => form.remove();
+          form.append(actions);
+          form.onsubmit = e => {
+            e.preventDefault();
+            if (!row.contains(form) || busy || !current()) return;
+            if (deleting) {
+              void run(async () => {
+                await app.supabase.deletePassword(entry);
+                entries = entries.filter(x => x !== entry);
+              }, '已刪除這組密碼。');
+            } else {
+              const label = form.elements.credentialLabel.value.trim();
+              void run(async () => {
+                await app.supabase.renamePassword(entry, label);
+                entry.label = label;
+              }, '已更新辨識名稱。');
+            }
+          };
+          row.append(form);
+          (deleting ? actions.firstElementChild : form.elements.credentialLabel).focus();
+          form.scrollIntoView({ block: 'nearest' });
+        };
+        row.querySelector('[data-rename]').onclick = () => edit(false);
+        row.querySelector('[data-delete]').onclick = () => edit(true);
+      }
+    }
+    async function run(operation, success) {
+      if (!current() || busy) return;
+      busy = true;
+      close.disabled = !!success;
+      message(success ? '處理中…' : '讀取中…');
+      dlg.querySelectorAll('button:not([data-close]),input').forEach(el => el.disabled = true);
+      try {
+        await operation();
+        if (!current()) return;
+        draw();
+        message(success);
+      } catch (err) {
+        if (current()) {
+          list.querySelector('form')?.remove();
+          message(err.name === 'Error' ? err.message : '無法確認操作結果，請重新整理。', true);
+        }
+      } finally {
+        busy = false;
+        dlg.querySelectorAll('button,input').forEach(el => el.disabled = false);
+      }
+    }
+    const reload = () => run(async () => { entries = await app.supabase.listPasswords(); }, '');
+    dlg.querySelector('[data-reload]').onclick = reload;
+    close.onclick = () => dlg.close();
+    dlg.oncancel = e => { if (close.disabled) e.preventDefault(); };
+    dlg.onclose = () => dlg.remove();
+    dlg.showModal();
+    void reload();
   }
 
   // V7.1 permissions console. Full admin is immutable; viewers remain read-only.
@@ -271,7 +384,12 @@ const createPermissions = app => {
       $('permissionResult').textContent = '';
       openPasswordForm(dlg);
     };
-    tools.append(b, add);
+    const manage = document.createElement('button');
+    manage.type = 'button';
+    manage.id = 'managePasswords';
+    manage.textContent = '管理密碼';
+    manage.onclick = () => openPasswordManager(dlg);
+    tools.append(b, add, manage);
     dlg.querySelector('form').prepend(tools, $('permissionResult'));
   };
 

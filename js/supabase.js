@@ -1,4 +1,4 @@
-/* TCPD-V7.57 */
+/* TCPD-V7.58 */
 'use strict';
 
 // 帳戶登入、雲端同步及即時連線
@@ -39,27 +39,46 @@ const createSupabase = app => {
     return /^[!-~]{12,72}$/.test(password) && /[a-z]/i.test(password) && /[0-9]/.test(password);
   }
 
-  async function addStandardPassword(password) {
+  async function passwordRequest(data) {
     if (!fullAdmin() || !shared.authToken || shared.offlineMode || shared.localPreview)
       throw Error('請重新登入後再試。');
-    if (!validNewPassword(password)) throw Error('請確認密碼格式。');
+    const epoch = shared.accessEpoch;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     try {
       const url = new URL('/functions/v1/tcpd-add-admin', app.config.AUTH_URL);
       const response = await fetch(url, {
         method: 'POST', headers: { ...authHeaders(), Authorization: 'Bearer ' + shared.authToken },
-        body: JSON.stringify({ password }), cache: 'no-store', redirect: 'error', signal: controller.signal,
+        body: JSON.stringify(data), cache: 'no-store', redirect: 'error', signal: controller.signal,
       });
-      if (response.status === 409) throw Error('這組密碼已使用，請換一組。');
-      if ([401, 403].includes(response.status)) throw Error('請重新登入後再試。');
+      if (response.status === 409) throw Error(data.action
+        ? '這筆資料已變更，請重新整理後再操作。' : '這組密碼已使用，請換一組。');
+      if ([401, 403].includes(response.status) || shared.accessEpoch !== epoch || !fullAdmin())
+        throw Error('請重新登入後再試。');
       if (response.status === 422) throw Error('請換一組較難猜測的密碼。');
       if (response.status === 429) throw Error('操作過於頻繁，請稍後再試。');
-      if (!response.ok || (await response.json()).created !== true) throw Error('無法完成新增，請稍後再試。');
+      if (!response.ok) throw Error(data.action ? '操作未完成，請重新整理後再試。' : '無法完成新增，請稍後再試。');
+      const body = await response.json();
+      if (data.action === 'list') {
+        if (!Array.isArray(body.entries)) throw Error('無法讀取清單，請重新整理。');
+        return body.entries;
+      }
+      if (data.action ? body.changed !== true : body.created !== true) throw Error('無法確認操作結果，請重新整理。');
     } finally {
       clearTimeout(timeout);
     }
   }
+
+  async function addStandardPassword(password, label = '') {
+    if (!validNewPassword(password)) throw Error('請確認密碼格式。');
+    await passwordRequest(label ? { password, label } : { password });
+  }
+
+  const listPasswords = () => passwordRequest({ action: 'list' });
+  const renamePassword = (entry, label) =>
+    passwordRequest({ action: 'rename', id: entry.id, expectedLabel: entry.label, label });
+  const deletePassword = entry =>
+    passwordRequest({ action: 'delete', id: entry.id, expectedLabel: entry.label });
 
   async function revokeAuth(token) {
     if (token) {
@@ -79,18 +98,19 @@ const createSupabase = app => {
     if ($('loginDialog').open) $('loginDialog').close();
   }
 
-  function leaveAdmin(message) {
+  function leaveAdmin(message, revoked = false) {
     if (shared.offlineMode && fullAdmin()) app.offline.persistDraft();
     shared.offlineMode = false;
     shared.offlineBase = null;
     shared.localPreview = null;
     shared.archivePendingAction = 'edit';
     if (shared.cloudWriting) {
-      setTimeout(() => leaveAdmin(message), 500);
+      const epoch = shared.accessEpoch;
+      setTimeout(() => { if (epoch === shared.accessEpoch) leaveAdmin(message, revoked); }, 500);
       return;
     }
     if (shared.cloudPending) {
-      downloadCloudBackup(shared.cloudPending, 'TCPD-未同步備份');
+      if (!revoked) downloadCloudBackup(shared.cloudPending, 'TCPD-未同步備份');
       shared.cloudPending = null;
     }
     const token = shared.authToken;
@@ -116,6 +136,7 @@ const createSupabase = app => {
     $('offlineFile').value = '';
     $('permissionDialog')?.remove();
     $('addPasswordDialog')?.close();
+    $('passwordManager')?.close();
     $('systemSettingsDialog')?.remove();
     $('tickerDialog')?.close();
     shared.selectedHistory = null;
@@ -129,6 +150,23 @@ const createSupabase = app => {
     notify(message);
     void revokeAuth(token);
     void pullCloud(true);
+  }
+
+  // 刪除登入資格不會改動名冊版號，另以原本的權限檢查讓舊分頁退出管理畫面。
+  let checkingAccess = false;
+  async function checkAdminAccess() {
+    if (checkingAccess || document.hidden || shared.offlineMode || !shared.authToken ||
+        !shared.isAdmin || fullAdmin() || shared.localPreview) return;
+    const token = shared.authToken;
+    checkingAccess = true;
+    try {
+      await cloudRPC('tcpd_permissions', {}, token);
+    } catch (error) {
+      if (shared.authToken === token && (error.code === '42501' || error.status === 401))
+        leaveAdmin('登入已失效，已退出管理模式。', true);
+    } finally {
+      checkingAccess = false;
+    }
   }
 
   // V6.4.5 (CloudSync retained): read sanitized visitor state, authenticated writes, optimistic revision locking.
@@ -537,6 +575,9 @@ const createSupabase = app => {
   }
 
   function bindEvents() {
+    setInterval(checkAdminAccess, 15000);
+    window.addEventListener('focus', checkAdminAccess);
+    document.addEventListener('visibilitychange', checkAdminAccess);
     $('loginClose').onclick = $('loginCancel').onclick = closeLogin;
     $('loginDialog').addEventListener('close', () => {
       loginAttempt++;
@@ -719,6 +760,9 @@ const createSupabase = app => {
   return Object.freeze({
     validNewPassword,
     addStandardPassword,
+    listPasswords,
+    renamePassword,
+    deletePassword,
     cloudRPC,
     cloudStatus,
     editingNow,
