@@ -1,4 +1,4 @@
-/* TCPD-V7.58 */
+/* TCPD-V7.69 */
 'use strict';
 
 // 檢查部署版本，編輯中暫緩重新載入
@@ -11,12 +11,26 @@ const startVersionWatcher = () => {
       .filter(n => n.nodeType === 8)
       .map(n => n.textContent.match(/^\s*TCPD-V([0-9]+(?:\.[0-9]+){1,3})\s*$/i)?.[1])
       .find(Boolean) || document.querySelector('meta[name="tcpd-site-version"]')?.content;
-  if (!marker) return;
+  // Compare numeric version components, never deployment response headers.
+  const parseVersion = value => {
+    if (typeof value !== 'string' || !/^[0-9]+(?:\.[0-9]+){1,3}$/.test(value)) return null;
+    const parts = value.split('.').map(Number);
+    return parts.every(Number.isSafeInteger) ? parts : null;
+  };
+  const loadedVersion = parseVersion(marker);
+  if (!loadedVersion) return;
+  const compareVersion = (a, b) => {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const left = a[i] || 0, right = b[i] || 0;
+      if (left !== right) return left > right ? 1 : -1;
+    }
+    return 0;
+  };
   const fine = new URL(location.href).searchParams.has('tcpd_fine');
   const CHECK_MS = 60000;
   let busy = false,
     lastCheck = 0,
-    baseline = null,
+    candidate = null,
     pending = null,
     dialog = null,
     banner = null,
@@ -109,7 +123,11 @@ const startVersionWatcher = () => {
       display();
       return;
     }
-    if (busy || navigator.onLine === false || (!force && Date.now() - lastCheck < 5000)) return;
+    if (navigator.onLine === false) {
+      candidate = null;
+      return;
+    }
+    if (busy || (!force && Date.now() - lastCheck < 5000)) return;
     busy = true;
     lastCheck = Date.now();
     const controller = new AbortController(),
@@ -122,30 +140,27 @@ const startVersionWatcher = () => {
         credentials: 'same-origin',
         signal: controller.signal,
       });
-      if (!response.ok) return;
-      const prefix = await readPrefix(response);
-      const found = prefix.match(versionPattern)?.[1];
-      if (!found) return;
-      const etag = response.headers.get('ETag'),
-        modified = response.headers.get('Last-Modified');
-      const fingerprint = etag
-        ? { kind: 'etag', value: etag }
-        : modified
-          ? { kind: 'modified', value: modified }
-          : null;
-      if (
-        found !== marker ||
-        (baseline &&
-          fingerprint &&
-          baseline.kind === fingerprint.kind &&
-          baseline.value !== fingerprint.value)
-      ) {
-        pending = found;
-        display();
+      if (!response.ok) {
+        candidate = null;
         return;
       }
-      if (!baseline && fingerprint) baseline = fingerprint;
+      const prefix = await readPrefix(response);
+      const found = prefix.match(versionPattern)?.[1];
+      const remoteVersion = parseVersion(found);
+      if (!remoteVersion || compareVersion(remoteVersion, loadedVersion) <= 0 || navigator.onLine === false) {
+        candidate = null;
+        return;
+      }
+      // Two independent successful requests must agree on a newer formal version.
+      if (candidate !== found) {
+        candidate = found;
+        return;
+      }
+      pending = found;
+      candidate = null;
+      display();
     } catch {
+      candidate = null;
       /* Offline or transient deployment failure: retry, do not show a false update. */
     } finally {
       clearTimeout(timeout);
@@ -165,6 +180,7 @@ const startVersionWatcher = () => {
   }
   setInterval(() => void check(true), CHECK_MS);
   window.addEventListener('focus', () => void check());
+  window.addEventListener('offline', () => { candidate = null; });
   window.addEventListener('online', () => void check());
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void check();
