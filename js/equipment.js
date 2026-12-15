@@ -1,4 +1,4 @@
-/* TCPD-V7.60 */
+/* TCPD-V7.61 */
 'use strict';
 
 // 裝備清單、分類與資格表
@@ -240,6 +240,20 @@ const createEquipment = app => {
       : '';
   }
 
+  // RP 裝備發放提醒：只影響清單及資格表的顯示，不變更資格或領用紀錄。
+  function equipmentIssueNotice(item) {
+    if (!item) return '';
+    const name = equipmentNameKey(item.name ?? '');
+    if (name === '左輪.38' || name === '左輪') return '需考試合格才發放';
+    if (name === 'mp5-sd fm' || name === 'mp5' || name === 'm4') return '需高層配給';
+    return '';
+  }
+
+  const equipmentIssueNote = item => {
+    const note = equipmentIssueNotice(item);
+    return note ? `<span class="equip-issue-notice">${esc(note)}</span>` : '';
+  };
+
   function equipmentCatalogPhoto(x) {
     return x.image
       ? `<div class="equip-static-photo"><img src="${esc(x.image)}" alt="${esc(x.name)}" loading="lazy"></div>`
@@ -261,7 +275,7 @@ const createEquipment = app => {
       )
       .join('');
     const entry =
-      x => `<article class="equipment-item"><div class="equip-label"><strong class="equip-name">${esc(x.name)}</strong>${equipmentCatalogPhoto(x)}</div>
+      x => `<article class="equipment-item${equipmentIssueNotice(x) ? ' equip-restricted' : ''}"><div class="equip-label"><div class="equip-title"><strong class="equip-name">${esc(x.name)}</strong>${equipmentIssueNote(x)}</div>${equipmentCatalogPhoto(x)}</div>
   ${editable ? `<div class="actions"><button type="button" class="small" data-action="equipment-edit-item" data-id="${esc(x.id)}" aria-label="編輯 ${esc(x.name)}">編輯</button><button type="button" class="small danger" data-action="equipment-delete-item" data-id="${esc(x.id)}" aria-label="移除 ${esc(x.name)}">移除</button></div>` : ''}</article>`;
     const empty = `<p class="record-empty">尚未新增物品。${editable ? '按「新增物品」登記第一件道具。' : ''}</p>`;
     const rename = g =>
@@ -281,7 +295,7 @@ const createEquipment = app => {
       .filter(r => isEquipmentRuleRank(r.rank))
       .sort((a, b) => equipmentRuleOrder.indexOf(a.rank) - equipmentRuleOrder.indexOf(b.rank));
     $('view').innerHTML =
-      `<div class="equipment-layout">${equipmentListPanel(items)}<section class="panel"><div class="panel-head"><div><div class="eyebrow">PURCHASE QUALIFICATIONS</div><h2>裝備購買資格與限制</h2></div><button data-action="equipment-add-rule">＋ 新建表格</button></div><div class="equipment-rules">${rules.length ? rules.map((r, i) => `<article class="equipment-rule readable-rule ${r.rank === equipmentProhibitedRank ? 'rule-prohibited' : ''}"><header class="equipment-rule-head readable-rule-head"><div class="rule-heading"><h3>${esc(ruleLabel(r.rank)[0])}</h3><span class="rule-meta">${r.itemIds.length} 項物品</span></div><div class="actions"><button class="small" data-action="equipment-edit-rule" data-id="${esc(r.id)}">編輯</button><button class="small danger" data-action="equipment-delete-rule" data-id="${esc(r.id)}">刪除</button></div></header>${r.itemIds.length ? `<table class="rule-detail-table" aria-label="${esc(ruleLabel(r.rank)[0])}"><colgroup><col><col class="rule-quantity-col"></colgroup><thead><tr><th scope="col">${r.rank === equipmentProhibitedRank ? '禁止購買物品' : '可購買物品'}</th><th scope="col">${r.rank === equipmentProhibitedRank ? '限制' : '數量'}</th></tr></thead><tbody>${r.itemIds.map(id => `<tr><td><span class="rule-item-name">${esc(items.find(x => x.id === id)?.name || '未登記物品')}</span></td><td><span class="rule-quantity ${r.rank === equipmentProhibitedRank ? 'purchase-prohibited' : (isAmmoItem(items.find(x => x.id === id)) || (r.rank === equipmentUnrestrictedRank && r.quantities?.[id] == null)) ? 'rule-as-needed' : ''}">${r.rank === equipmentProhibitedRank ? '禁止購買' : (isAmmoItem(items.find(x => x.id === id)) || (r.rank === equipmentUnrestrictedRank && r.quantities?.[id] == null)) ? '按需購買' : '× ' + (r.quantities?.[id] ?? 1)}</span></td></tr>`).join('')}</tbody></table>` : '<p class="rule-empty">尚未設定物品</p>'}</article>`).join('') : '<p class="record-empty">尚未建立資格表。<span class="sub">點選「新建表格」登記職位及可購買物品。</span></p>'}</div><div class="panel-foot"><span>RECORDS / ${rules.length}</span><span>依六種購買分類排列 · 禁止購買置於末尾</span></div></section></div><section class="equipment-warning" aria-label="警告"><div class="eyebrow record-heading">WARNING / 重要警告</div><p><strong>MP5-SD FM 與 M4 切勿自行購買！，子彈可以自行購買，違者將受到懲處！槍枝部分由高層統一購買與派發</strong></p></section>`;
+      `<div class="equipment-layout">${equipmentListPanel(items)}<section class="panel"><div class="panel-head"><div><div class="eyebrow">PURCHASE QUALIFICATIONS</div><h2>裝備購買資格與限制</h2></div><button data-action="equipment-add-rule">＋ 新建表格</button></div><div class="equipment-rules">${rules.length ? rules.map((r, i) => `<article class="equipment-rule readable-rule ${r.rank === equipmentProhibitedRank ? 'rule-prohibited' : ''}"><header class="equipment-rule-head readable-rule-head"><div class="rule-heading"><h3>${esc(ruleLabel(r.rank)[0])}</h3><span class="rule-meta">${r.itemIds.length} 項物品</span></div><div class="actions"><button class="small" data-action="equipment-edit-rule" data-id="${esc(r.id)}">編輯</button><button class="small danger" data-action="equipment-delete-rule" data-id="${esc(r.id)}">刪除</button></div></header>${r.itemIds.length ? `<table class="rule-detail-table" aria-label="${esc(ruleLabel(r.rank)[0])}"><colgroup><col><col class="rule-quantity-col"></colgroup><thead><tr><th scope="col">${r.rank === equipmentProhibitedRank ? '禁止購買物品' : '可購買物品'}</th><th scope="col">${r.rank === equipmentProhibitedRank ? '限制' : '數量'}</th></tr></thead><tbody>${r.itemIds.map(id => `<tr${equipmentIssueNotice(items.find(x => x.id === id)) ? ' class="equip-restricted-row"' : ''}><td><span class="rule-item-name">${esc(items.find(x => x.id === id)?.name || '未登記物品')}</span>${equipmentIssueNote(items.find(x => x.id === id))}</td><td><span class="rule-quantity ${r.rank === equipmentProhibitedRank ? 'purchase-prohibited' : (isAmmoItem(items.find(x => x.id === id)) || (r.rank === equipmentUnrestrictedRank && r.quantities?.[id] == null)) ? 'rule-as-needed' : ''}">${r.rank === equipmentProhibitedRank ? '禁止購買' : (isAmmoItem(items.find(x => x.id === id)) || (r.rank === equipmentUnrestrictedRank && r.quantities?.[id] == null)) ? '按需購買' : '× ' + (r.quantities?.[id] ?? 1)}</span></td></tr>`).join('')}</tbody></table>` : '<p class="rule-empty">尚未設定物品</p>'}</article>`).join('') : '<p class="record-empty">尚未建立資格表。<span class="sub">點選「新建表格」登記職位及可購買物品。</span></p>'}</div><div class="panel-foot"><span>RECORDS / ${rules.length}</span><span>依六種購買分類排列 · 禁止購買置於末尾</span></div></section></div><section class="equipment-warning" aria-label="警告"><div class="eyebrow record-heading">WARNING / 重要警告</div><p><strong>左輪.38 需考試合格才發放；MP5-SD FM 與 M4 需高層配給，切勿自行購買！子彈可以自行購買，違者將受到懲處！</strong></p></section>`;
   }
 
   function categoryNameField(hidden = false) {
