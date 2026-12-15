@@ -36,7 +36,7 @@ const createNotices = app => {
 
   function mergedPersonnelNotices(now = Date.now()) {
     const byId = new Map(shared.data.officers.map(o => [o.id, o]));
-    const byNumber = new Map(shared.data.officers.map(o => [o.number, o]));
+    const byNumber = new Map(shared.data.officers.filter(o => String(o.number ?? '').trim()).map(o => [o.number, o]));
     const officerFor = a =>
       a.officer_id ? byId.get(a.officer_id) : byNumber.get(String(a.officer_number));
 

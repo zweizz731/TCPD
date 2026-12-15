@@ -44,14 +44,40 @@ const createData = app => {
   shared.submitHandler = null;
   shared.toastTimer = undefined;
 
+  // Empty identifiers are not assignments. Check non-empty values on all load/import paths.
+  function validateIdentifiers(officers) {
+    const numbers = new Set(), lockers = new Set();
+    const key = (value, maxLength, pattern, label) => {
+      if (value == null) return '';
+      if (typeof value !== 'string' || value.length > maxLength)
+        throw Error(label + '格式無效。');
+      const raw = value.trim();
+      if (!raw) return '';
+      if (!/^\d+$/.test(raw) || !pattern.test(BigInt(raw).toString()))
+        throw Error(label + '超出範圍或格式無效。');
+      return BigInt(raw).toString();
+    };
+    for (const o of officers) {
+      if (!o || typeof o !== 'object') throw Error('警員資料無效。');
+      const n = key(o.number, 20, /^[1-9][0-9]{2}$/, '警員編號');
+      const l = key(o.locker, 80, /^([1-9][0-9]?|100)$/, '私人櫃號碼');
+      if (n && numbers.has(n)) throw Error('警員編號重複：' + n + '（含離職名冊）');
+      if (n) numbers.add(n);
+      if (l && !app.personnel.isFormer(o)) {
+        if (lockers.has(l)) throw Error('在職私人櫃號碼重複：' + l);
+        lockers.add(l);
+      }
+    }
+  }
+
   function validate(x) {
     if (!x || x.version !== 1 || !Array.isArray(x.officers) || !Array.isArray(x.departments))
       throw Error('不是相容的 TCPD 備份格式。');
+    validateIdentifiers(x.officers);
     const { ranks, roles } = app.station.validate(x.station);
     const ds = new Set(),
       dn = new Set(),
-      os = new Set(),
-      nums = new Set();
+      os = new Set();
     const validText = (s, max) => typeof s === 'string' && s.trim() && s.length <= max;
     for (const d of x.departments) {
       if (
@@ -71,8 +97,6 @@ const createData = app => {
         !validText(o.id, 100) ||
         os.has(o.id) ||
         !validText(o.name, 80) ||
-        typeof o.number !== 'string' ||
-        !/^\d{1,20}$/.test(o.number) ||
         !Number.isInteger(o.rank) ||
         o.rank < 0 ||
         o.rank >= ranks.length ||
@@ -80,7 +104,6 @@ const createData = app => {
       )
         throw Error('警員資料無效或警編重複。');
       os.add(o.id);
-      nums.add(BigInt(o.number).toString());
       const ms = new Set();
       for (const m of o.memberships) {
         if (
@@ -114,9 +137,10 @@ const createData = app => {
       officers: x.officers.map(o => ({
         id: o.id,
         ...app.personnel.nameFields(o),
-        number: o.number,
+        number: (o.number ?? '').trim(),
         rank: o.rank,
         ...app.personnel.extras(app.personnel.fixOriginalDateTypes(o)),
+        locker: (o.locker ?? '').trim(),
         rankHighlight: app.personnel.normalizeRankHighlight(o, ranks.length),
         addedAt: app.personnel.normalizeAddedAt(o),
         formerAt: app.personnel.normalizeFormerAt(o),
@@ -132,5 +156,5 @@ const createData = app => {
     };
   }
 
-  return Object.freeze({ emptyData, addDefaultDivisions, validate });
+  return Object.freeze({ emptyData, addDefaultDivisions, validate, validateIdentifiers });
 };

@@ -45,8 +45,11 @@ const createCore = app => {
     'S7 特別調查小組',
   ];
 
-  const compareNumber = (a, b) =>
-    BigInt(a.number) < BigInt(b.number) ? -1 : BigInt(a.number) > BigInt(b.number) ? 1 : 0;
+  const compareNumber = (a, b) => {
+    const x = String(a.number ?? '').trim(), y = String(b.number ?? '').trim();
+    if (!x || !y) return Number(!x) - Number(!y);
+    return BigInt(x) < BigInt(y) ? -1 : BigInt(x) > BigInt(y) ? 1 : 0;
+  };
 
   const officerSort = (a, b) =>
     Number(app.personnel.isFormer(a)) - Number(app.personnel.isFormer(b)) ||

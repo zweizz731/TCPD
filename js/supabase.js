@@ -415,7 +415,11 @@ const createSupabase = app => {
           ? '雲端資料已更新，為防止覆蓋，已停止上傳。請先下載未同步備份，再載入雲端最新版本並重新套用必要更動。'
           : '上傳未獲確認。請重試；若伺服器已接收先前變更，可能出現版本衝突。請先下載未同步備份。'
       );
-      notify('雲端尚未確認儲存');
+      const identifierError = String(e.message || '').startsWith('TCPD_IDENTIFIER:');
+      if (identifierError) {
+        cloudStatus('CLOUD ERROR / 號碼驗證未通過', e.message.replace('TCPD_IDENTIFIER: ', '') + ' 未寫入雲端。請先保留未同步備份，再載入最新資料並修正。');
+      }
+      notify(identifierError ? e.message.replace('TCPD_IDENTIFIER: ', '') : '雲端尚未確認儲存');
     }
   }
 
