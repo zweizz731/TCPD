@@ -22,11 +22,11 @@ function env(initial, denied = false) {
   events.DOMContentLoaded();
   return { attrs, elements, get stored() { return stored; }, external(v) { stored=v; windowEvents.storage({key}); } };
 }
-test('V7.62 default, optional control, five themes and reset', () => {
+test('V7.62 default, optional control, seven themes and reset', () => {
   const e=env(null); assert.equal(e.attrs['data-tcpd-theme'],undefined);
   assert.equal(e.elements.tcpdThemeOpen.hidden,false);
   e.elements.tcpdThemeOpen.events.click(); assert.equal(e.elements.tcpdThemeDialog.open,true);
-  for (const theme of ['beige','green','amber','paper']) {
+  for (const theme of ['beige','green','amber','paper','folder','wood']) {
     e.elements.tcpdThemeSelect.value=theme; e.elements.tcpdThemeSelect.events.change();
     assert.equal(e.attrs['data-tcpd-theme'],theme); assert.equal(e.stored,theme);
     assert.equal(e.elements.tcpdThemePreview.children.length,5);

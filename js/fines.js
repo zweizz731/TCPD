@@ -1,4 +1,4 @@
-/* TCPD-V7.58 */
+/* TCPD-V7.65 */
 'use strict';
 
 // 獨立罰金計算器的載入與同步
@@ -145,7 +145,14 @@ const createFines = app => {
       .replace(/</g, '\\u003c')
       .replace(/>/g, '\\u003e')
       .replace(/&/g, '\\u0026');
+    const appearance = window.tcpdAppearance;
     return raw
+      .replace('<html lang="zh-Hant">', () => {
+        const theme = appearance?.current();
+        return ['beige','green','amber','paper','folder','wood'].includes(theme)
+          ? '<html lang="zh-Hant" data-tcpd-theme="' + theme + '">' : '<html lang="zh-Hant">';
+      })
+      .replace('</style>', () => '\n' + (appearance?.fineCSS || '') + '</style>')
       .replace('__TCPD_FINE_DATA__', () => payload)
       .replace(
         /<meta charset="utf-8">/i,
@@ -160,12 +167,21 @@ const createFines = app => {
     document.querySelectorAll('style,#tcpdStyles').forEach(n => n.remove());
     const css = document.createElement('style');
     css.textContent = `*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b1220;color:#e5edf8;font:15px system-ui,sans-serif}body{display:flex;flex-direction:column}#fineLiveBar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:#111d30;border-bottom:1px solid #344763;flex-wrap:wrap}#fineLiveStatus{flex:1;min-width:180px;color:#aac3df}button{font:inherit;cursor:pointer;border:1px solid #577698;border-radius:7px;padding:9px 14px;color:#e5edf8;background:#18283e}button:disabled{opacity:.5;cursor:wait}#fineLiveFrame{border:0;width:100%;flex:1;min-height:0;background:#0b1220}#fineLiveEmpty{padding:30px;line-height:1.7}dialog{width:min(680px,calc(100vw - 32px));max-height:90vh;color:#e5edf8;background:#111d30;border:1px solid #55769a;border-radius:12px;padding:22px}dialog::backdrop{background:rgba(0,0,0,.78)}dialog h2{margin:0 0 8px;color:#ffd68c}#fineLiveChanges{max-height:48vh;overflow:auto;padding:0;list-style:none}#fineLiveChanges li{padding:12px;border-bottom:1px solid #344763;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}#fineLiveConfirm{background:#2b5f92;width:100%;font-weight:bold}#fineLiveNotice{color:#ffd68c;line-height:1.6} [hidden]{display:none!important}`;
+    css.textContent += '\n' + (window.tcpdAppearance?.fineCSS || '');
     document.head.append(css);
+    // Move the existing appearance controls to the independent calculator, not its iframe.
+    const themeOpen = document.getElementById('tcpdThemeOpen');
+    const themeDialog = document.getElementById('tcpdThemeDialog');
     document.body.replaceChildren();
     document.body.insertAdjacentHTML(
       'beforeend',
       `<div id="fineLiveBar"><span id="fineLiveStatus" role="status" aria-live="polite">正在取得最新罰則…</span><button type="button" id="fineLiveCheck">立即檢查罰則</button></div><div id="fineLiveEmpty">正在連線至雲端，請稍候。</div><iframe id="fineLiveFrame" title="獨立本機案件結算" sandbox="allow-scripts allow-same-origin" allow="clipboard-write" hidden></iframe><dialog id="fineLiveDialog" aria-labelledby="fineLiveTitle"><h2 id="fineLiveTitle">罰則有更新</h2><p id="fineLiveNotice">下列罰則已新增、修改或移除。確認後將強制刷新計算器，套用最新罰款及刑期。<strong>目前案件、備註、選取罰則及折抵設定將清空</strong>，請重新結算。</p><ul id="fineLiveChanges"></ul><button type="button" id="fineLiveConfirm">確認並刷新頁面</button></dialog>`
     );
+    if (themeOpen && themeDialog) {
+      document.getElementById('fineLiveBar').append(themeOpen);
+      document.body.append(themeDialog);
+      window.tcpdAppearance?.mount();
+    }
     const el = x => document.getElementById(x),
       frame = el('fineLiveFrame'),
       dialog = el('fineLiveDialog'),
