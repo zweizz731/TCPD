@@ -1,4 +1,4 @@
-/* TCPD V7.66 / L文件風格 */
+/* TCPD V7.67 / L文件風格 */
 html[data-tcpd-theme="folder"]{
   --bg:#d8c9a8;
   --panel:#f0e5c9;
@@ -202,10 +202,7 @@ html[data-tcpd-theme="folder"] #tcpdSiteUpdateDialog h2{color:var(--gold)!import
 html[data-tcpd-theme="folder"] #tcpdSiteUpdateDialog button{background:var(--gold)!important;color:#fff7e6!important;border-radius:0!important}
 
 html[data-tcpd-theme="folder"] body::before{opacity:.4}
-html[data-tcpd-theme="folder"] .sidebar :is(.brand-text strong,.nav a,.mobile-links a,#menuToggle){color:#f4e8ce}
 html[data-tcpd-theme="folder"] .sidebar :is(.brand-subtitle,.nav-label,.foot){color:#decba4}
-html[data-tcpd-theme="folder"] .sidebar .nav a:is(:hover,.active){background:#71583b;color:#fff2d3}
-html[data-tcpd-theme="folder"] .sidebar :is(.mobile-links a,#menuToggle){background:#675039}
 
 html[data-tcpd-theme="folder"] .purchase-prohibited{color:#962c28!important}
 html[data-tcpd-theme="folder"] .signup-attendance input{color-scheme:light}
@@ -252,11 +249,9 @@ html[data-tcpd-theme="folder"] :is(.roster-table,.department-member-table) .offi
 html[data-tcpd-theme="folder"] :is(.roster-table,.department-member-table) .officer-link:hover{color:#402c13;background:none}
 html[data-tcpd-theme="folder"] #adminToggle.logout,html[data-tcpd-theme="folder"] .password-entry form .danger{background:#8b2926;color:#fff7e6;border-color:#8b2926}
 html[data-tcpd-theme="folder"] .v78-metric strong{color:#65431e}
-html[data-tcpd-theme="folder"] .active-roster tbody tr.rank-highlight-promotion{--folder-highlight:var(--v78-promotion-color,#55472e)}
-html[data-tcpd-theme="folder"] .active-roster tbody tr.rank-highlight-demotion{--folder-highlight:var(--v78-demotion-color,#532f34)}
-html[data-tcpd-theme="folder"] .active-roster tbody tr.new-officer-highlight{--folder-highlight:var(--v78-hire-color,#29445d)}
-html[data-tcpd-theme="folder"] .active-roster tbody tr.promotion-mature-highlight{--folder-highlight:var(--v78-mature-color,#29483b)}
-html[data-tcpd-theme="folder"] .former-roster tbody tr.former-highlight{--folder-highlight:var(--v78-former-color,#532f34)}
-html[data-tcpd-theme="folder"] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td{--paper:#292117;--gold:#65431e;--muted:#514333;color:var(--paper);background-color:#e6d6b5;background-color:color-mix(in srgb,var(--folder-highlight) 24%,#f7edd5 76%)}
-html[data-tcpd-theme="folder"] .rank-highlight-legend i{background-color:color-mix(in srgb,var(--v78-promotion-color,#55472e) 24%,#f7edd5 76%)!important}
-html[data-tcpd-theme="folder"] .rank-highlight-legend .demotion-swatch{background-color:color-mix(in srgb,var(--v78-demotion-color,#532f34) 24%,#f7edd5 76%)!important}
+
+/* V7.67 folder tabs: do not inherit the cream text used on the dark binding. */
+html[data-tcpd-theme="folder"] .sidebar .brand-text strong{color:#f4e8ce}
+html[data-tcpd-theme="folder"] .sidebar #siteMenu .nav a{color:#302419}
+html[data-tcpd-theme="folder"] .sidebar #siteMenu .nav a:is(.active,:hover,:focus-visible){color:#40290f}
+html[data-tcpd-theme="folder"] .sidebar .mobile-links a,html[data-tcpd-theme="folder"] .sidebar #menuToggle{color:#302419;background:#eadbc4;border-color:#a28b69}

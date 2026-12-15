@@ -206,7 +206,6 @@ html[data-tcpd-theme="paper"] .sidebar :is(.brand-text strong,.nav a,.mobile-lin
 html[data-tcpd-theme="paper"] .sidebar :is(.brand-subtitle,.nav-label,.foot){color:#decba4}
 html[data-tcpd-theme="paper"] .sidebar .nav a:is(:hover,.active){background:#526069;color:#fff2d3}
 html[data-tcpd-theme="paper"] .sidebar :is(.mobile-links a,#menuToggle){background:#46555d}
-html[data-tcpd-theme="paper"] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td{--paper:#fff7e6;--gold:#ffdfa0;--muted:#e4d8bf;color:var(--paper)}
 html[data-tcpd-theme="paper"] .purchase-prohibited{color:#962c28!important}
 html[data-tcpd-theme="paper"] .signup-attendance input{color-scheme:light}
 

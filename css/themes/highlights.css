@@ -1,0 +1,198 @@
+/* TCPD V7.67 / preserve configured highlights across all appearance themes. */
+html[data-tcpd-theme] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td{
+ --paper:#e9e3d3;--gold:#d5b575;--muted:#a6b0b0;--green:#b6d1b7;--red:#efb0a0;--text:#e9e3d3;
+ --tcpd-theme-bg-303d44:initial;
+ --tcpd-theme-bg-40515a:initial;
+ --tcpd-theme-fg-20272c:initial;
+ --tcpd-theme-bg-efce8d:initial;
+ --tcpd-theme-bg-1d282e:initial;
+ --tcpd-theme-bg-0f1519:initial;
+ --tcpd-theme-border-695e47:initial;
+ --tcpd-theme-bg-2e3a41:initial;
+ --tcpd-theme-bg-263138:initial;
+ --tcpd-theme-fg-f2e2b7:initial;
+ --tcpd-theme-bg-384249:initial;
+ --tcpd-theme-bg-9cce9c:initial;
+ --tcpd-theme-border-8b7954:initial;
+ --tcpd-theme-bg-131d22:initial;
+ --tcpd-theme-border-536168:initial;
+ --tcpd-theme-fg-8f9c9e:initial;
+ --tcpd-theme-bg-354149:initial;
+ --tcpd-theme-fg-d6c29a:initial;
+ --tcpd-theme-border-36434a:initial;
+ --tcpd-theme-bg-29373e:initial;
+ --tcpd-theme-border-526265:initial;
+ --tcpd-theme-fg-dfded0:initial;
+ --tcpd-theme-bg-29383e:initial;
+ --tcpd-theme-border-827452:initial;
+ --tcpd-theme-border-8e7151:initial;
+ --tcpd-theme-fg-edd6a2:initial;
+ --tcpd-theme-bg-3a3529:initial;
+ --tcpd-theme-fg-e0d7c4:initial;
+ --tcpd-theme-bg-e9e3d3:initial;
+ --tcpd-theme-fg-222c33:initial;
+ --tcpd-theme-border-9d8655:initial;
+ --tcpd-theme-border-647d6c:initial;
+ --tcpd-theme-bg-263c34:initial;
+ --tcpd-theme-border-77554e:initial;
+ --tcpd-theme-bg-3b2e2e:initial;
+ --tcpd-theme-bg-26343b:initial;
+ --tcpd-theme-border-9b8860:initial;
+ --tcpd-theme-border-202b31:initial;
+ --tcpd-theme-bg-39434a:initial;
+ --tcpd-theme-border-65716e:initial;
+ --tcpd-theme-bg-202a30:initial;
+ --tcpd-theme-border-ae6557:initial;
+ --tcpd-theme-bg-3c2928:initial;
+ --tcpd-theme-fg-ffd0bf:initial;
+ --tcpd-theme-fg-efb0a0:initial;
+ --tcpd-theme-border-536d5c:initial;
+ --tcpd-theme-fg-efce8d:initial;
+ --tcpd-theme-border-79b993:initial;
+ --tcpd-theme-fg-b6dfbd:initial;
+ --tcpd-theme-border-85734f:initial;
+ --tcpd-theme-bg-303d43:initial;
+ --tcpd-theme-fg-e5ca8c:initial;
+ --tcpd-theme-border-46545b:initial;
+ --tcpd-theme-fg-d5b575:initial;
+ --tcpd-theme-bg-182126:initial;
+ --tcpd-theme-bg-393326:initial;
+ --tcpd-theme-fg-f1d39a:initial;
+ --tcpd-theme-fg-b9dcff:initial;
+ --tcpd-theme-border-7aa9d3:initial;
+ --tcpd-theme-bg-263c50:initial;
+ --tcpd-theme-fg-d0d9de:initial;
+ --tcpd-theme-border-879ba5:initial;
+ --tcpd-theme-bg-343e44:initial;
+ --tcpd-theme-bg-161f24:initial;
+ --tcpd-theme-bg-141c20:initial;
+ --tcpd-theme-fg-ef9987:initial;
+ --tcpd-theme-border-a58d5c:initial;
+ --tcpd-theme-bg-253138:initial;
+ --tcpd-theme-fg-c9c5b5:initial;
+ --tcpd-theme-bg-263139:initial;
+ --tcpd-theme-bg-392d2d:initial;
+ --tcpd-theme-bg-55472e:initial;
+ --tcpd-theme-bg-532f34:initial;
+ --tcpd-theme-bg-29445d:initial;
+ --tcpd-theme-bg-29483b:initial;
+ --tcpd-theme-border-ac6a6a:initial;
+ --tcpd-theme-border-83b7de:initial;
+ --tcpd-theme-border-76a88a:initial;
+ --tcpd-theme-bg-202d34:initial;
+ --tcpd-theme-border-d5b575:initial;
+ --tcpd-theme-bg-222e35:initial;
+ --tcpd-theme-bg-584827:initial;
+ --tcpd-theme-fg-ffe0a0:initial;
+ --tcpd-theme-border-9a8356:initial;
+ --tcpd-theme-fg-e8cb8e:initial;
+ --tcpd-theme-bg-443b29:initial;
+ --tcpd-theme-fg-ffe2a0:initial;
+ --tcpd-theme-bg-202b31:initial;
+ --tcpd-theme-bg-4a4233:initial;
+ --tcpd-theme-fg-f0d398:initial;
+ --tcpd-theme-bg-1d262c:initial;
+ --tcpd-theme-bg-253139:initial;
+ --tcpd-theme-bg-1e292f:initial;
+ --tcpd-theme-bg-304047:initial;
+ --tcpd-theme-border-68746f:initial;
+ --tcpd-theme-bg-343831:initial;
+ --tcpd-theme-border-82714e:initial;
+ --tcpd-theme-bg-494133:initial;
+ --tcpd-theme-bg-192228:initial;
+ --tcpd-theme-fg-c1cbce:initial;
+ --tcpd-theme-fg-b6dfbe:initial;
+ --tcpd-theme-border-847353:initial;
+ --tcpd-theme-bg-253239:initial;
+ --tcpd-theme-fg-bfcbce:initial;
+ --tcpd-theme-border-526067:initial;
+ --tcpd-theme-bg-203a4b:initial;
+ --tcpd-theme-border-4c7792:initial;
+ --tcpd-theme-fg-b3ddff:initial;
+ --tcpd-theme-bg-3c3426:initial;
+ --tcpd-theme-border-8d7547:initial;
+ --tcpd-theme-fg-f3d391:initial;
+ --tcpd-theme-border-48575d:initial;
+ --tcpd-theme-bg-394139:initial;
+ --tcpd-theme-bg-39444b:initial;
+ --tcpd-theme-bg-aa956b:initial;
+ --tcpd-theme-fg-e4e8e7:initial;
+ --tcpd-theme-border-aa956b:initial;
+ --tcpd-theme-bg-1c262c:initial;
+ --tcpd-theme-bg-161e23:initial;
+ --tcpd-theme-bg-141c21:initial;
+ --tcpd-theme-bg-303d5c:initial;
+ --tcpd-theme-fg-dbe4ff:initial;
+ --tcpd-theme-border-5e5745:initial;
+ --tcpd-theme-bg-272b2b:initial;
+ --tcpd-theme-fg-f3dfb2:initial;
+ --tcpd-theme-border-665c45:initial;
+ --tcpd-theme-bg-38362d:initial;
+ --tcpd-theme-bg-4b4333:initial;
+ --tcpd-theme-fg-fff1c9:initial;
+ --tcpd-theme-bg-484236:initial;
+ --tcpd-theme-fg-c0cccf:initial;
+ --tcpd-theme-fg-9dc8ef:initial;
+ --tcpd-theme-fg-e6a0a0:initial;
+ --tcpd-theme-fg-e1c17d:initial;
+ --tcpd-theme-fg-9cce9c:initial;
+ --tcpd-theme-bg-32312d:initial;
+ --tcpd-theme-fg-efc28d:initial;
+ --tcpd-theme-bg-263945:initial;
+ --tcpd-theme-fg-b3d8e9:initial;
+ --tcpd-theme-fg-c3c9c9:initial;
+ --tcpd-theme-fg-d6c6ac:initial;
+ --tcpd-theme-fg-c5ced0:initial;
+ --tcpd-theme-fg-d7ddda:initial;
+ --tcpd-theme-border-526066:initial;
+ --tcpd-theme-border-56636a:initial;
+ --tcpd-theme-bg-29363e:initial;
+ --tcpd-theme-bg-27353d:initial;
+ --tcpd-theme-bg-151f25:initial;
+ --tcpd-theme-border-9d875c:initial;
+ --tcpd-theme-fg-c5cdd1:initial;
+ --tcpd-theme-border-895b58:initial;
+ --tcpd-theme-bg-af3538:initial;
+ --tcpd-theme-border-dd6667:initial;
+ --tcpd-theme-bg-c53c40:initial;
+ --tcpd-theme-border-998357:initial;
+ --tcpd-theme-border-567767:initial;
+ --tcpd-theme-bg-223a34:initial;
+ --tcpd-theme-fg-f0d59f:initial;
+ --tcpd-theme-bg-3c3427:initial;
+ --tcpd-theme-border-85704b:initial;
+ --tcpd-theme-fg-f0d6a0:initial;
+ --tcpd-theme-bg-232f36:initial;
+ --tcpd-theme-bg-10181f:initial;
+ --tcpd-theme-bg-873e36:initial;
+ --tcpd-theme-border-af665b:initial;
+ --tcpd-theme-bg-542d2d:initial;
+ --tcpd-theme-border-b66b60:initial;
+ --tcpd-theme-fg-ffd1c5:initial;
+ --tcpd-theme-border-89504c:initial;
+ --tcpd-theme-fg-fff0e7:initial;
+ color:var(--paper);
+}
+html[data-tcpd-theme] .active-roster tbody tr.rank-highlight-promotion>td{background-color:var(--v78-promotion-color,#55472e)}
+html[data-tcpd-theme] .active-roster tbody tr.rank-highlight-demotion>td{background-color:var(--v78-demotion-color,#532f34)}
+html[data-tcpd-theme] .active-roster tbody tr.new-officer-highlight>td{background-color:var(--v78-hire-color,#29445d)}
+html[data-tcpd-theme] .active-roster tbody tr.promotion-mature-highlight>td{background-color:var(--v78-mature-color,#29483b)}
+html[data-tcpd-theme] .former-roster tbody tr.former-highlight>td{background-color:var(--v78-former-color,#532f34)}
+html[data-tcpd-theme] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td:is(.officername,.rule-item-name){color:var(--paper)}
+html[data-tcpd-theme] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td :is(.officer-link,.ranknum,.idtext,.card-toggle){color:var(--gold);background-image:none}
+html[data-tcpd-theme] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td.idtext{color:var(--gold)}
+html[data-tcpd-theme] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td :is(.english,.sub,.muted,.field-status.missing){color:var(--muted)}
+html[data-tcpd-theme] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td :is(.tag,.field-status){color:var(--paper)}
+html[data-tcpd-theme] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td .field-status:not(.missing){color:var(--green)}
+html[data-tcpd-theme] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td :is(.danger,.duplicate-cell,.error),html[data-tcpd-theme] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td.duplicate-cell,html[data-tcpd-theme] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td.duplicate-cell .english{color:var(--red)}
+html[data-tcpd-theme] .rank-highlight-legend i{border-color:#85734f}
+html[data-tcpd-theme] .rank-highlight-legend .demotion-swatch{border-color:#ac6a6a}
+html[data-tcpd-theme] .rank-highlight-legend .new-officer-swatch{border-color:#83b7de}
+html[data-tcpd-theme] .rank-highlight-legend .promotion-mature-swatch{border-color:#76a88a}
+html[data-tcpd-theme] .equipment-layout .equipment-item.equip-restricted{background:#542d2d;border-color:#b66b60}
+html[data-tcpd-theme] .equipment-layout .rule-detail-table tbody tr.equip-restricted-row>td{background:#542d2d;border-bottom-color:#89504c}
+html[data-tcpd-theme] .equipment-layout .equipment-item.equip-restricted .equip-name,html[data-tcpd-theme] .equipment-layout .equip-restricted-row .rule-item-name{color:#fff0e7}
+html[data-tcpd-theme] .equipment-layout :is(.equip-restricted,.equip-restricted-row) .equip-issue-notice{color:#ffd1c5}
+html[data-tcpd-theme] .equipment-layout .equip-restricted-row .rule-quantity{color:#d5b575}
+html[data-tcpd-theme] .equipment-layout .equip-restricted-row .purchase-prohibited{color:#ef9987!important}
+html[data-tcpd-theme] .equipment-layout .equip-restricted-row .rule-as-needed{color:#b6d1b7}
