@@ -1,4 +1,4 @@
-/* TCPD V7.65 / L文件風格 */
+/* TCPD V7.66 / L文件風格 */
 html[data-tcpd-theme="folder"]{
   --bg:#d8c9a8;
   --panel:#f0e5c9;
@@ -206,7 +206,7 @@ html[data-tcpd-theme="folder"] .sidebar :is(.brand-text strong,.nav a,.mobile-li
 html[data-tcpd-theme="folder"] .sidebar :is(.brand-subtitle,.nav-label,.foot){color:#decba4}
 html[data-tcpd-theme="folder"] .sidebar .nav a:is(:hover,.active){background:#71583b;color:#fff2d3}
 html[data-tcpd-theme="folder"] .sidebar :is(.mobile-links a,#menuToggle){background:#675039}
-html[data-tcpd-theme="folder"] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td{--paper:#fff7e6;--gold:#ffdfa0;--muted:#e4d8bf;color:var(--paper)}
+
 html[data-tcpd-theme="folder"] .purchase-prohibited{color:#962c28!important}
 html[data-tcpd-theme="folder"] .signup-attendance input{color-scheme:light}
 
@@ -230,3 +230,33 @@ html[data-tcpd-theme="folder"] button:not(.primary):not(.danger){background-imag
 html[data-tcpd-theme="folder"] button.primary{background:#64472e;color:#fff2d8;border-color:#4b341f}
 html[data-tcpd-theme="folder"] .equipment-layout .equipment-item.equip-restricted{background-color:#ecd0c9}
 html[data-tcpd-theme="folder"] #tcpdThemeDialog .theme-swatch{box-shadow:inset 0 0 0 1px #ffffff44}
+
+/* Legible ink on parchment; semantic highlight colors are display-only tints. */
+html[data-tcpd-theme="folder"]{--paper:#292117;--text:#292117;--gold:#65431e;--muted:#514333;--green:#28552c;--red:#912c28;--tcpd-theme-fg-efb0a0:#912c28;--tcpd-theme-fg-ef9987:#912c28;--tcpd-theme-fg-ffd0bf:#912c28;--tcpd-theme-fg-ffd1c5:#912c28;--tcpd-theme-fg-8f9c9e:#514333}
+html[data-tcpd-theme="folder"] :is(.main,dialog){color:var(--paper)}
+html[data-tcpd-theme="folder"] :is(.main,dialog) :is(h1,h2,h3,h4,.officername,.rule-item-name,.equip-name,.announcement-message,.document-description){color:var(--paper)}
+html[data-tcpd-theme="folder"] :is(.main,dialog) :is(.eyebrow,.idtext,.ranknum,.sortnote,.rule-quantity,.document-link,.ann-count){color:var(--gold)}
+html[data-tcpd-theme="folder"] :is(.main,dialog) :is(.sub,.english,.clock,.muted,.panel-foot,.rule-meta,.ann-note,.notice-date,.metric .label,.equip-no-photo){color:var(--muted)}
+html[data-tcpd-theme="folder"] :is(.main,dialog) :is(th,label,legend){color:#3f3021}
+html[data-tcpd-theme="folder"] :is(.main,dialog) :is(input,select,textarea){color:var(--paper);background-color:#f7edd5}
+html[data-tcpd-theme="folder"] :is(input,textarea)::placeholder{color:#665641;opacity:1}
+html[data-tcpd-theme="folder"] :is(.main,dialog) :is(.tag,.field-status){color:#292117}
+html[data-tcpd-theme="folder"] :is(.main,dialog) :is(.status,.rule-as-needed,.signup-remaining:not(.full),.asd-qualification .tag,.field-status:not(.missing)){color:var(--green)}
+html[data-tcpd-theme="folder"] :is(.main,dialog) :is(.error,.danger,.duplicate-cell,.status.bad,.purchase-prohibited,.rule-prohibited .rule-quantity,.rule-prohibited h3){color:var(--red)}
+html[data-tcpd-theme="folder"] :is(.main,dialog) :is(.field-status.missing,.ann-state){color:var(--muted)}
+html[data-tcpd-theme="folder"] .equipment-warning{background:#f0d2c7;color:#7b221e;border-color:#9f4f44}
+html[data-tcpd-theme="folder"] .equipment-warning :is(strong,.eyebrow){color:#7b221e}
+html[data-tcpd-theme="folder"] .equipment-layout :is(.equip-issue-notice,.equip-restricted .equip-name,.equip-restricted-row .rule-item-name){color:#862a27}
+html[data-tcpd-theme="folder"] .sidebar :is(.mobile-links a,#menuToggle){background:#eadbc4;color:#3c3024;border-color:#a28b69}
+html[data-tcpd-theme="folder"] :is(.roster-table,.department-member-table) .officer-link{color:#65431e;background:none;box-shadow:none}
+html[data-tcpd-theme="folder"] :is(.roster-table,.department-member-table) .officer-link:hover{color:#402c13;background:none}
+html[data-tcpd-theme="folder"] #adminToggle.logout,html[data-tcpd-theme="folder"] .password-entry form .danger{background:#8b2926;color:#fff7e6;border-color:#8b2926}
+html[data-tcpd-theme="folder"] .v78-metric strong{color:#65431e}
+html[data-tcpd-theme="folder"] .active-roster tbody tr.rank-highlight-promotion{--folder-highlight:var(--v78-promotion-color,#55472e)}
+html[data-tcpd-theme="folder"] .active-roster tbody tr.rank-highlight-demotion{--folder-highlight:var(--v78-demotion-color,#532f34)}
+html[data-tcpd-theme="folder"] .active-roster tbody tr.new-officer-highlight{--folder-highlight:var(--v78-hire-color,#29445d)}
+html[data-tcpd-theme="folder"] .active-roster tbody tr.promotion-mature-highlight{--folder-highlight:var(--v78-mature-color,#29483b)}
+html[data-tcpd-theme="folder"] .former-roster tbody tr.former-highlight{--folder-highlight:var(--v78-former-color,#532f34)}
+html[data-tcpd-theme="folder"] :is(.active-roster,.former-roster) tbody tr:is(.rank-highlight-promotion,.rank-highlight-demotion,.new-officer-highlight,.promotion-mature-highlight,.former-highlight)>td{--paper:#292117;--gold:#65431e;--muted:#514333;color:var(--paper);background-color:#e6d6b5;background-color:color-mix(in srgb,var(--folder-highlight) 24%,#f7edd5 76%)}
+html[data-tcpd-theme="folder"] .rank-highlight-legend i{background-color:color-mix(in srgb,var(--v78-promotion-color,#55472e) 24%,#f7edd5 76%)!important}
+html[data-tcpd-theme="folder"] .rank-highlight-legend .demotion-swatch{background-color:color-mix(in srgb,var(--v78-demotion-color,#532f34) 24%,#f7edd5 76%)!important}
