@@ -1,0 +1,240 @@
+/* TCPD V7.68 / 櫻花粉 */
+html[data-tcpd-theme="sakura"]{
+  --bg:#19141d;
+  --panel:#302331;
+  --panel2:#2b202e;
+  --paper:#f7ddea;
+  --ink:#f7ddea;
+  --gold:#ffc1df;
+  --muted:#d5b8cb;
+  --line:#755069;
+  --green:#b6d1b7;
+  --red:#ffc1bf;
+  --text:#f7ddea;
+  --cute-field:#1d1722;
+  --cute-button:#392638;
+  --cute-hover:#593248;
+  --cute-nav:#241c29;
+  --cute-active:#593248;
+  --cute-pink:#482c3c;
+  --cute-pink-ink:#ffa9cf;
+  --cute-purple:#3b2b43;
+  --cute-purple-ink:#dfb9e8;
+  --cute-warm:#382535;
+  --cute-warm-ink:#f3bbd8;
+  --cute-primary-text:#342132;
+  --cute-shadow:#10091655;
+  --tcpd-theme-bg-303d44:#392638;
+  --tcpd-theme-bg-40515a:#593248;
+  --tcpd-theme-fg-20272c:#20272c;
+  --tcpd-theme-bg-efce8d:#ffc1df;
+  --tcpd-theme-bg-1d282e:#2b202e;
+  --tcpd-theme-bg-0f1519:#1d1722;
+  --tcpd-theme-border-695e47:#85536f;
+  --tcpd-theme-bg-2e3a41:#392638;
+  --tcpd-theme-bg-263138:#392638;
+  --tcpd-theme-fg-f2e2b7:#f3bbd8;
+  --tcpd-theme-bg-384249:#593248;
+  --tcpd-theme-bg-9cce9c:#b6d1b7;
+  --tcpd-theme-border-8b7954:#85536f;
+  --tcpd-theme-bg-131d22:#1d1722;
+  --tcpd-theme-border-536168:#536168;
+  --tcpd-theme-fg-8f9c9e:#d5b8cb;
+  --tcpd-theme-bg-354149:#593248;
+  --tcpd-theme-fg-d6c29a:#f3bbd8;
+  --tcpd-theme-border-36434a:#36434a;
+  --tcpd-theme-bg-29373e:#392638;
+  --tcpd-theme-border-526265:#526265;
+  --tcpd-theme-fg-dfded0:#f7ddea;
+  --tcpd-theme-bg-29383e:#392638;
+  --tcpd-theme-border-827452:#85536f;
+  --tcpd-theme-border-8e7151:#85536f;
+  --tcpd-theme-fg-edd6a2:#f3bbd8;
+  --tcpd-theme-bg-3a3529:#392638;
+  --tcpd-theme-fg-e0d7c4:#f7ddea;
+  --tcpd-theme-bg-e9e3d3:#e9e3d3;
+  --tcpd-theme-fg-222c33:#222c33;
+  --tcpd-theme-border-9d8655:#85536f;
+  --tcpd-theme-border-647d6c:#647d6c;
+  --tcpd-theme-bg-263c34:#263c34;
+  --tcpd-theme-border-77554e:#77554e;
+  --tcpd-theme-bg-3b2e2e:#3b2e2e;
+  --tcpd-theme-bg-26343b:#392638;
+  --tcpd-theme-border-9b8860:#85536f;
+  --tcpd-theme-border-202b31:#202b31;
+  --tcpd-theme-bg-39434a:#593248;
+  --tcpd-theme-border-65716e:#65716e;
+  --tcpd-theme-bg-202a30:#2b202e;
+  --tcpd-theme-border-ae6557:#85536f;
+  --tcpd-theme-bg-3c2928:#3c2928;
+  --tcpd-theme-fg-ffd0bf:#f3bbd8;
+  --tcpd-theme-fg-efb0a0:#f3bbd8;
+  --tcpd-theme-border-536d5c:#536d5c;
+  --tcpd-theme-fg-efce8d:#f3bbd8;
+  --tcpd-theme-border-79b993:#79b993;
+  --tcpd-theme-fg-b6dfbd:#b6dfbd;
+  --tcpd-theme-border-85734f:#85536f;
+  --tcpd-theme-bg-303d43:#392638;
+  --tcpd-theme-fg-e5ca8c:#f3bbd8;
+  --tcpd-theme-border-46545b:#46545b;
+  --tcpd-theme-fg-d5b575:#f3bbd8;
+  --tcpd-theme-bg-182126:#1d1722;
+  --tcpd-theme-bg-393326:#392638;
+  --tcpd-theme-fg-f1d39a:#f3bbd8;
+  --tcpd-theme-fg-b9dcff:#b9dcff;
+  --tcpd-theme-border-7aa9d3:#7aa9d3;
+  --tcpd-theme-bg-263c50:#263c50;
+  --tcpd-theme-fg-d0d9de:#f7ddea;
+  --tcpd-theme-border-879ba5:#879ba5;
+  --tcpd-theme-bg-343e44:#593248;
+  --tcpd-theme-bg-161f24:#1d1722;
+  --tcpd-theme-bg-141c20:#1d1722;
+  --tcpd-theme-fg-ef9987:#f3bbd8;
+  --tcpd-theme-border-a58d5c:#85536f;
+  --tcpd-theme-bg-253138:#392638;
+  --tcpd-theme-fg-c9c5b5:#f7ddea;
+  --tcpd-theme-bg-263139:#392638;
+  --tcpd-theme-bg-392d2d:#392d2d;
+  --tcpd-theme-bg-55472e:#382535;
+  --tcpd-theme-bg-532f34:#532f34;
+  --tcpd-theme-bg-29445d:#29445d;
+  --tcpd-theme-bg-29483b:#29483b;
+  --tcpd-theme-border-ac6a6a:#ac6a6a;
+  --tcpd-theme-border-83b7de:#83b7de;
+  --tcpd-theme-border-76a88a:#76a88a;
+  --tcpd-theme-bg-202d34:#2b202e;
+  --tcpd-theme-border-d5b575:#85536f;
+  --tcpd-theme-bg-222e35:#2b202e;
+  --tcpd-theme-bg-584827:#382535;
+  --tcpd-theme-fg-ffe0a0:#f3bbd8;
+  --tcpd-theme-border-9a8356:#85536f;
+  --tcpd-theme-fg-e8cb8e:#f3bbd8;
+  --tcpd-theme-bg-443b29:#392638;
+  --tcpd-theme-fg-ffe2a0:#f3bbd8;
+  --tcpd-theme-bg-202b31:#2b202e;
+  --tcpd-theme-bg-4a4233:#593248;
+  --tcpd-theme-fg-f0d398:#f3bbd8;
+  --tcpd-theme-bg-1d262c:#2b202e;
+  --tcpd-theme-bg-253139:#392638;
+  --tcpd-theme-bg-1e292f:#2b202e;
+  --tcpd-theme-bg-304047:#593248;
+  --tcpd-theme-border-68746f:#68746f;
+  --tcpd-theme-bg-343831:#392638;
+  --tcpd-theme-border-82714e:#85536f;
+  --tcpd-theme-bg-494133:#593248;
+  --tcpd-theme-bg-192228:#2b202e;
+  --tcpd-theme-fg-c1cbce:#f7ddea;
+  --tcpd-theme-fg-b6dfbe:#b6dfbe;
+  --tcpd-theme-border-847353:#85536f;
+  --tcpd-theme-bg-253239:#392638;
+  --tcpd-theme-fg-bfcbce:#f7ddea;
+  --tcpd-theme-border-526067:#526067;
+  --tcpd-theme-bg-203a4b:#203a4b;
+  --tcpd-theme-border-4c7792:#4c7792;
+  --tcpd-theme-fg-b3ddff:#b3ddff;
+  --tcpd-theme-bg-3c3426:#392638;
+  --tcpd-theme-border-8d7547:#85536f;
+  --tcpd-theme-fg-f3d391:#f3bbd8;
+  --tcpd-theme-border-48575d:#48575d;
+  --tcpd-theme-bg-394139:#392638;
+  --tcpd-theme-bg-39444b:#593248;
+  --tcpd-theme-bg-aa956b:#ffc1df;
+  --tcpd-theme-fg-e4e8e7:#f7ddea;
+  --tcpd-theme-border-aa956b:#85536f;
+  --tcpd-theme-bg-1c262c:#2b202e;
+  --tcpd-theme-bg-161e23:#1d1722;
+  --tcpd-theme-bg-141c21:#1d1722;
+  --tcpd-theme-bg-303d5c:#303d5c;
+  --tcpd-theme-fg-dbe4ff:#dbe4ff;
+  --tcpd-theme-border-5e5745:#755069;
+  --tcpd-theme-bg-272b2b:#2b202e;
+  --tcpd-theme-fg-f3dfb2:#f3bbd8;
+  --tcpd-theme-border-665c45:#85536f;
+  --tcpd-theme-bg-38362d:#392638;
+  --tcpd-theme-bg-4b4333:#593248;
+  --tcpd-theme-fg-fff1c9:#f3bbd8;
+  --tcpd-theme-bg-484236:#593248;
+  --tcpd-theme-fg-c0cccf:#f7ddea;
+  --tcpd-theme-fg-9dc8ef:#9dc8ef;
+  --tcpd-theme-fg-e6a0a0:#e6a0a0;
+  --tcpd-theme-fg-e1c17d:#f3bbd8;
+  --tcpd-theme-fg-9cce9c:#9cce9c;
+  --tcpd-theme-bg-32312d:#392638;
+  --tcpd-theme-fg-efc28d:#f3bbd8;
+  --tcpd-theme-bg-263945:#263945;
+  --tcpd-theme-fg-b3d8e9:#b3d8e9;
+  --tcpd-theme-fg-c3c9c9:#f7ddea;
+  --tcpd-theme-fg-d6c6ac:#f3bbd8;
+  --tcpd-theme-fg-c5ced0:#f7ddea;
+  --tcpd-theme-fg-d7ddda:#f7ddea;
+  --tcpd-theme-border-526066:#526066;
+  --tcpd-theme-border-56636a:#56636a;
+  --tcpd-theme-bg-29363e:#392638;
+  --tcpd-theme-bg-27353d:#392638;
+  --tcpd-theme-bg-151f25:#1d1722;
+  --tcpd-theme-border-9d875c:#85536f;
+  --tcpd-theme-fg-c5cdd1:#f7ddea;
+  --tcpd-theme-border-895b58:#895b58;
+  --tcpd-theme-bg-af3538:#af3538;
+  --tcpd-theme-border-dd6667:#dd6667;
+  --tcpd-theme-bg-c53c40:#c53c40;
+  --tcpd-theme-border-998357:#85536f;
+  --tcpd-theme-border-567767:#567767;
+  --tcpd-theme-bg-223a34:#223a34;
+  --tcpd-theme-fg-f0d59f:#f3bbd8;
+  --tcpd-theme-bg-3c3427:#392638;
+  --tcpd-theme-border-85704b:#85536f;
+  --tcpd-theme-fg-f0d6a0:#f3bbd8;
+  --tcpd-theme-bg-232f36:#2b202e;
+  --tcpd-theme-bg-10181f:#1d1722;
+  --tcpd-theme-bg-873e36:#873e36;
+  --tcpd-theme-border-af665b:#85536f;
+  --tcpd-theme-bg-542d2d:#542d2d;
+  --tcpd-theme-border-b66b60:#85536f;
+  --tcpd-theme-fg-ffd1c5:#f3bbd8;
+  --tcpd-theme-border-89504c:#89504c;
+  --tcpd-theme-fg-fff0e7:#f7ddea;
+  color-scheme:dark;
+}
+html[data-tcpd-theme="sakura"] body{background-color:var(--bg);background-image:radial-gradient(ellipse at 95% 0%,#a34b7524 0%,transparent 44%)}
+html[data-tcpd-theme="sakura"] body::before{background:none}
+html[data-tcpd-theme="sakura"] .sidebar{background:var(--cute-nav);border-color:var(--line)}
+html[data-tcpd-theme="sakura"] .brand img.brand-logo{box-shadow:0 0 0 2px var(--line),0 3px 12px var(--cute-shadow);background:var(--panel)}
+html[data-tcpd-theme="sakura"] .brand-text strong{color:var(--gold);font-family:var(--sans);letter-spacing:1px}
+html[data-tcpd-theme="sakura"] .brand-text strong::after{content:" ♡";font-size:.65em;color:var(--cute-pink-ink)}
+html[data-tcpd-theme="sakura"] .brand-subtitle,html[data-tcpd-theme="sakura"] .nav-label{color:var(--gold)}
+html[data-tcpd-theme="sakura"] .sidebar .nav a{color:var(--paper);background:transparent;border:1px solid transparent;border-radius:10px}
+html[data-tcpd-theme="sakura"] .sidebar .nav a:is(.active,:hover,:focus-visible){background:var(--cute-active);border:1px solid var(--line);color:var(--gold)}
+html[data-tcpd-theme="sakura"] .sidebar .nav a::before{content:"✦";color:var(--cute-pink-ink);font-size:12px;flex:none}
+html[data-tcpd-theme="sakura"] .sidebar .nav a.active::before{content:"♡"}
+html[data-tcpd-theme="sakura"] .sidebar .mobile-links a,html[data-tcpd-theme="sakura"] .sidebar #menuToggle{background:var(--cute-button);color:var(--paper);border:1px solid var(--line);border-radius:10px}
+html[data-tcpd-theme="sakura"] .hero h1{color:var(--gold)}
+html[data-tcpd-theme="sakura"] .hero h1::after{content:" ✿";color:var(--cute-pink-ink);font-size:.75em}
+html[data-tcpd-theme="sakura"] :where(.panel,.metric,.v78-metric,.dept-card,.vehicle-card,.document-card,.issue-card,.signup-card,.equipment-item,.readable-rule,dialog){border-radius:12px;box-shadow:0 3px 12px var(--cute-shadow)}
+html[data-tcpd-theme="sakura"] :where(button,input,select,textarea,.tag,.notice){border-radius:8px}
+html[data-tcpd-theme="sakura"] :where(button):not(.primary):not(.danger):not(.officer-link):not(.card-toggle){background-color:var(--cute-button);color:var(--paper)}
+html[data-tcpd-theme="sakura"] :where(button):not(.primary):not(.danger):not(.officer-link):not(.card-toggle):hover{background-color:var(--cute-hover)}
+html[data-tcpd-theme="sakura"] button.primary{background:var(--gold);color:var(--cute-primary-text);border-color:var(--gold)}
+html[data-tcpd-theme="sakura"] button.primary:hover{background:var(--gold);filter:brightness(.94)}
+html[data-tcpd-theme="sakura"] :where(input,select,textarea){color:var(--paper);background-color:var(--cute-field);color-scheme:dark}
+html[data-tcpd-theme="sakura"] :is(.shell,dialog) select:not([multiple]),html[data-tcpd-theme="sakura"] .signup-fields :is(input,select),html[data-tcpd-theme="sakura"] .signup-attendance input{color-scheme:dark}
+html[data-tcpd-theme="sakura"] :where(input,textarea)::placeholder{color:var(--muted);opacity:1}
+html[data-tcpd-theme="sakura"] :where(.metric,.v78-metric){background:var(--panel);border:1px solid var(--line)}
+html[data-tcpd-theme="sakura"] :where(.metric,.v78-metric):nth-child(3n+1){background:var(--cute-active)}
+html[data-tcpd-theme="sakura"] :where(.metric,.v78-metric):nth-child(3n+2){background:var(--cute-pink)}
+html[data-tcpd-theme="sakura"] :where(.metric,.v78-metric):nth-child(3n+3){background:var(--cute-purple)}
+html[data-tcpd-theme="sakura"] :where(.metric .value,.v78-metric strong){color:var(--gold)}
+html[data-tcpd-theme="sakura"] :where(.metric,.v78-metric):nth-child(3n+2) :where(.value,strong){color:var(--cute-pink-ink)}
+html[data-tcpd-theme="sakura"] :where(.metric,.v78-metric):nth-child(3n+3) :where(.value,strong){color:var(--cute-purple-ink)}
+html[data-tcpd-theme="sakura"] :where(.v78-bar>div){border-radius:20px;background:var(--cute-field)}
+html[data-tcpd-theme="sakura"] :where(.v78-bar i){border-radius:20px;background:var(--gold)}
+html[data-tcpd-theme="sakura"] :where(.v78-bar):nth-child(3n+1) i{background:#aec9f4}
+html[data-tcpd-theme="sakura"] :where(.v78-bar):nth-child(3n+2) i{background:#e4a9ca}
+html[data-tcpd-theme="sakura"] :where(.v78-bar):nth-child(3n+3) i{background:#bc87ba}
+html[data-tcpd-theme="sakura"] :where(.notice,.ticker-bar){background:var(--cute-warm);color:var(--cute-warm-ink);border-color:var(--line)}
+html[data-tcpd-theme="sakura"] .purchase-prohibited{color:var(--red)!important}
+html[data-tcpd-theme="sakura"] #adminToggle.logout,html[data-tcpd-theme="sakura"] .password-entry form .danger{background:#962c28;color:#fff7e6;border-color:#ad625a}
+html[data-tcpd-theme="sakura"] #tcpdSiteUpdateDialog,html[data-tcpd-theme="sakura"] #tcpdSiteUpdateBanner{background:var(--panel)!important;color:var(--paper)!important;border-color:var(--line)!important}
+html[data-tcpd-theme="sakura"] #tcpdSiteUpdateDialog h2{color:var(--gold)!important}
+html[data-tcpd-theme="sakura"] #tcpdSiteUpdateDialog button{background:var(--gold)!important;color:var(--cute-primary-text)!important;border-radius:8px!important}
+@media(max-width:650px){html[data-tcpd-theme="sakura"] .sidebar .nav a::before{display:none}html[data-tcpd-theme="sakura"] .brand-text strong::after{font-size:.5em}}

@@ -1,4 +1,4 @@
-/* TCPD-V7.65 */
+/* TCPD-V7.68 */
 'use strict';
 
 // 獨立罰金計算器的載入與同步
@@ -149,7 +149,7 @@ const createFines = app => {
     return raw
       .replace('<html lang="zh-Hant">', () => {
         const theme = appearance?.current();
-        return ['beige','green','amber','paper','folder','wood'].includes(theme)
+        return appearance?.isTheme?.(theme)
           ? '<html lang="zh-Hant" data-tcpd-theme="' + theme + '">' : '<html lang="zh-Hant">';
       })
       .replace('</style>', () => '\n' + (appearance?.fineCSS || '') + '</style>')
