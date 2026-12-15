@@ -42,6 +42,7 @@
     const open = document.getElementById('tcpdThemeOpen');
     if (!dialog || !select || !open) return;
     apply(current);
+    open.hidden = false;
     open.addEventListener('click', () => {
       if (!dialog.open) { apply(current); dialog.showModal(); select.focus(); }
     });
