@@ -1,7 +1,7 @@
-/* TCPD V7.63 / appearance controls only */
+/* TCPD V7.64 / appearance controls only */
 #tcpdThemeOpen{white-space:nowrap}
 #tcpdThemeDialog{width:min(480px,calc(100vw - 24px))}
-#tcpdThemeDialog .theme-description{color:var(--muted);font-size:13px;margin:8px 0 0}
+#tcpdThemeDialog .theme-status-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
 #tcpdThemeDialog select{width:100%;min-width:0}
 #tcpdThemeDialog .dialog-foot{flex-wrap:wrap}
 #tcpdThemeDialog .theme-preview{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
