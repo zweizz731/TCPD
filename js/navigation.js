@@ -276,6 +276,7 @@ const createNavigation = app => {
     if (shared.active === 'signups') app.signups.render();
     if (shared.active === 'vehicles') app.vehicles.renderVehicles();
     if (shared.active === 'uniform') app.uniforms.renderUniform();
+    app.interview?.sync();
   }
 
   function empty(title, detail, action, label) {

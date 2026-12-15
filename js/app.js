@@ -25,6 +25,7 @@
     app.personnel = createPersonnel(app);
     app.navigation = createNavigation(app);
     app.roster = createRoster(app);
+    app.interview = createInterview(app);
     app.profile = createProfile(app);
     app.dashboard = createDashboard(app);
     app.departments = createDepartments(app);
@@ -47,6 +48,7 @@
     Object.freeze(app);
     app.navigation.bindEvents();
     app.roster.bindEvents();
+    app.interview.bindEvents();
     app.equipment.bindEvents();
     app.actions.bindEvents();
     app.signups.bindEvents();
