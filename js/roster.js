@@ -1,4 +1,4 @@
-/* TCPD-V7.71 */
+/* TCPD-V7.72 */
 'use strict';
 
 // 警員名冊、篩選、快速編輯及人事異動
@@ -48,6 +48,14 @@ const createRoster = app => {
       .filter(o => !app.personnel.isFormer(o))
       .map(o => identifierKey(o.locker)));
     return Array.from({length: 100}, (_, i) => i + 1).filter(n => !used.has(String(n)));
+  }
+
+  // Only historical locker numbers which are currently free are marked as released.
+  function releasedLockerNumbers(available = availableLockerNumbers()) {
+    const former = new Set(shared.data.officers
+      .filter(o => app.personnel.isFormer(o))
+      .map(o => identifierKey(o.locker)));
+    return available.filter(n => former.has(String(n)));
   }
 
   function duplicateGroups(field) {
@@ -755,8 +763,16 @@ const createRoster = app => {
           return;
         }
         const numbers = availableLockerNumbers();
-        panel.innerHTML = '<p class="sub">目前可用 ' + numbers.length + ' / 100 個 · 離職／革職櫃號可重新使用。點擊號碼可自動填入。</p>' +
-          (numbers.length ? '<div class="locker-number-grid">' + numbers.map(n => '<button type="button" class="small" data-locker-number="' + n + '">' + n + '</button>').join('') + '</div>' : '<p class="error">目前沒有可用私人櫃號碼。</p>');
+        const released = new Set(releasedLockerNumbers(numbers));
+        panel.innerHTML = '<p class="sub">目前可用 ' + numbers.length + ' / 100 個 · 離職／革職釋出 ' + released.size + ' 個。點擊號碼可自動填入。</p>' +
+          '<div class="locker-legend"><span>一般可用櫃號</span><span><i aria-hidden="true"></i>離職／革職釋出櫃號</span></div>' +
+          (numbers.length ? '<div class="locker-number-grid">' + numbers.map(n => {
+            const fromFormer = released.has(n);
+            return '<button type="button" class="small' + (fromFormer ? ' locker-released' : '') +
+              '" data-locker-number="' + n + '" aria-label="私人櫃號碼 ' + n +
+              (fromFormer ? '（離職／革職釋出）' : '（可用）') + '"' +
+              (fromFormer ? ' title="離職／革職釋出，目前可用"' : '') + '>' + n + '</button>';
+          }).join('') + '</div>' : '<p class="error">目前沒有可用私人櫃號碼。</p>');
         panel.hidden = false;
         availableButton.setAttribute('aria-expanded', 'true');
         availableButton.textContent = '隱藏可用私人櫃號碼';
@@ -935,6 +951,7 @@ const createRoster = app => {
     duplicateGroups,
     lockerConflict,
     availableLockerNumbers,
+    releasedLockerNumbers,
     canFilterPersonnel,
     personnelFilterBar,
     renderOfficers,

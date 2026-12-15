@@ -1028,3 +1028,10 @@
 .locker-number-grid button{min-width:0;padding:7px 4px;min-height:36px;font-variant-numeric:tabular-nums;color:var(--gold);white-space:nowrap}
 .locker-number-grid button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 @media(max-width:600px){.locker-number-grid button{min-height:44px}}
+
+/* V7.72 Released locker status: fixed green, independent of appearance themes. */
+#availableLockers .locker-legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;color:var(--paper);font-size:12px;margin:0 0 9px}
+#availableLockers .locker-legend span{display:inline-flex;align-items:center;gap:6px}
+#availableLockers .locker-legend i{display:inline-block;width:13px;height:13px;border-radius:3px;background:#29483b;border:1px solid #76a88a;flex:none}
+#availableLockers .locker-number-grid button.locker-released{background:#29483b;color:#d5f1de;border-color:#76a88a;font-weight:700}
+#availableLockers .locker-number-grid button.locker-released:is(:hover,:focus-visible){background:#365e4d;color:#f0fff5;border-color:#a5d8ba}
