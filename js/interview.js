@@ -1,4 +1,4 @@
-/* TCPD-V7.75 */
+/* TCPD-V7.76 */
 'use strict';
 
 // Interview records live in this tab only, not in the personnel database or local storage.
@@ -78,7 +78,7 @@ const createInterview = app => {
   function frameHTML() {
     return '<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'unsafe-eval\' blob: https://cdn.jsdelivr.net; worker-src blob:; connect-src https://cdn.jsdelivr.net; img-src blob: data:; style-src \'none\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'"></head><body><script>('+frameMain.toString()+')();<\/script></body></html>';
   }
-  let records=[], epoch, job=null, imageURL=null;
+  let records=[], epoch, job=null, imageURL=null, autoDate='';
   const authorized=()=>!!shared.isAdmin&&app.permissions.can('personnel');
   const dialog=()=>$('interviewDialog');
   const form=()=>$('interviewForm');
@@ -106,8 +106,16 @@ const createInterview = app => {
     $('interviewRaw').value='';$('interviewRawPanel').hidden=true;$('interviewRawPanel').open=false;
     $('interviewFile').value='';
   }
+  // Use the same Taiwan calendar as the personnel module, including around midnight.
+  function fillToday(force=false) {
+    const date=input('date');
+    if(force||!date.value.trim()||date.value===autoDate) {
+      autoDate=app.personnel.todayDate().replace(/-/g,'/');
+      date.value=autoDate;
+    }
+  }
   function resetDraft() {
-    stopOCR();clearImage();form().reset();
+    stopOCR();clearImage();form().reset();fillToday(true);
     $('interviewFormStatus').textContent='';
     status('支援繁體中文及英文。辨識後請核對內容；也可以直接手動填寫。');
   }
@@ -126,7 +134,7 @@ const createInterview = app => {
   function open() {
     sync();
     if(!authorized()||shared.active!=='officers'||$('interviewOpen').hidden)return;
-    if(!dialog().open)dialog().showModal();
+    if(!dialog().open){fillToday();dialog().showModal();}
     renderRecords();
   }
   async function receive(source) {
@@ -205,7 +213,7 @@ const createInterview = app => {
     e.preventDefault();
     if(!current()||job)return;
     const record=Object.fromEntries(fields.map(k=>[k,input(k).value.trim()]));
-    if(!Object.values(record).some(Boolean)){$('interviewFormStatus').textContent='請至少填寫一個欄位。';return;}
+    if(!fields.some(k=>k!=='date'&&record[k])&&(!record.date||record.date===autoDate)){$('interviewFormStatus').textContent='請至少填寫一個面試欄位。';return;}
     if(record.score!==''&&(!Number.isFinite(Number(record.score))||Number(record.score)<0||Number(record.score)>10)){
       $('interviewFormStatus').textContent='綜合評分須介於 0 至 10 分。';return;
     }
