@@ -1,4 +1,4 @@
-/* TCPD-V7.58 */
+/* TCPD-V7.71 */
 'use strict';
 
 // 警員名冊、篩選、快速編輯及人事異動
@@ -34,9 +34,26 @@ const createRoster = app => {
       .join('／');
   }
 
+  // Former officers retain historical locker values, but do not occupy lockers.
+  function lockerConflict(value, excludeId, former = false) {
+    const key = identifierKey(value);
+    if (former || !key) return null;
+    return shared.data.officers.find(o =>
+      o.id !== excludeId && !app.personnel.isFormer(o) && identifierKey(o.locker) === key
+    ) || null;
+  }
+
+  function availableLockerNumbers() {
+    const used = new Set(shared.data.officers
+      .filter(o => !app.personnel.isFormer(o))
+      .map(o => identifierKey(o.locker)));
+    return Array.from({length: 100}, (_, i) => i + 1).filter(n => !used.has(String(n)));
+  }
+
   function duplicateGroups(field) {
     const map = new Map();
     for (const o of shared.data.officers) {
+      if (field === 'locker' && app.personnel.isFormer(o)) continue;
       const k = identifierKey(o[field]);
       if (!k) continue;
       if (!map.has(k)) map.set(k, []);
@@ -66,7 +83,7 @@ const createRoster = app => {
       )
       .join('');
     const bad = n.length || l.length || invalid;
-    return `<div class="duplicate-report ${bad ? 'bad' : ''}" role="status"><strong>${bad ? '⚠ 發現重複或不符範圍的編號，請修正警員檔案' : '✓ 警員編號及私人櫃號碼驗證：範圍正確、無重複'}</strong>${group('警員編號', 'number', n)}${group('私人櫃號碼', 'locker', l)}${invalid}<span class="sub">警員編號：100–999；私人櫃號碼：1–100（可留空）。前導零不影響唯一性，驗證包含在職及離職／革職資料。</span></div>`;
+    return `<div class="duplicate-report ${bad ? 'bad' : ''}" role="status"><strong>${bad ? '⚠ 發現重複或不符範圍的編號，請修正警員檔案' : '✓ 警員編號及私人櫃號碼驗證：範圍正確、無重複'}</strong>${group('警員編號', 'number', n)}${group('私人櫃號碼', 'locker', l)}${invalid}<span class="sub">警員編號：100–999；私人櫃號碼：1–100（可留空）。前導零不影響唯一性；警編包含在職及離職／革職資料，私人櫃號碼僅檢查在職警員。離職／革職者保留原紀錄但不占用櫃號。</span></div>`;
   }
 
   const rosterModes = {
@@ -445,7 +462,7 @@ const createRoster = app => {
           const invalid = rangeError(field, next[field]);
           if (invalid) throw Error(invalid);
           const key = identifierKey(next[field]);
-          if (key && shared.data.officers.some(x => x.id !== o.id && identifierKey(x[field]) === key))
+          if (key && (field === 'locker' ? lockerConflict(next[field], o.id) : shared.data.officers.some(x => x.id !== o.id && identifierKey(x[field]) === key)))
             throw Error(quickLabels[field] + '已存在，請使用其他號碼。');
         }
         app.personnel.extras(next);
@@ -616,7 +633,7 @@ const createRoster = app => {
       `<label class="field">${label}<input id="extra-${k}" maxlength="${max}" value="${esc(o?.[k] ?? '')}" placeholder="選填"></label>`;
     const date = (k, label) =>
       `<label class="field">${label}<input type="date" id="extra-${k}" value="${esc(o?.[k] ?? (!o && k === 'hireDate' ? app.personnel.todayDate() : ''))}" max="${app.personnel.todayDate()}"></label>`;
-    return `<fieldset><legend>人事與聯絡資訊</legend><div class="fields-grid">${text('phone', '電話', 80)}${text('bbcall', 'BB Call號碼', 80)}<label class="field">私人櫃號碼<input id="extra-locker" inputmode="numeric" maxlength="80" value="${esc(o?.locker ?? '')}" placeholder="1–100（選填）"><span class="sub">限 1 至 100 的整數，不可重複。</span></label>${text('discord', 'Discord', 100)}</div><label class="field" style="margin-top:12px">備註<textarea id="extra-notes" maxlength="2000" rows="3">${esc(o?.notes ?? '')}</textarea></label></fieldset><fieldset><legend>獎懲紀錄 / 次數</legend><div class="fields-grid">${['rewards', 'penalties'].map((k, i) => `<label class="field">${i ? '懲罰次數' : '獎勵次數'}<input type="number" id="extra-${k}" min="0" max="9999" step="1" required value="${o?.[k] ?? 0}"></label>`).join('')}</div></fieldset><fieldset><legend>人事日期 / 日數自動計算</legend><div class="fields-grid">${date('hireDate', '入職日期')}${date('promotionDate', '最近升職日期')}${date('resignationDate', '離職日期')}${date('demotionDate', '最近降職日期')}</div><label class="field" style="margin-top:10px"><span><input type="checkbox" id="extra-former" ${o && app.personnel.isFormer(o) ? 'checked' : ''}> 離職／革職（日期可未知）</span></label>${o && app.personnel.isFormer(o) ? '<div class="restore-entry" style="margin-top:12px"><button type="button" class="primary" id="restoreOfficer">恢復在職（加回警員名冊）</button><p class="sub" id="restoreHint" style="margin-top:8px">按下恢復在職會清除離職日期及離職標記，原有職位與部門任職資料保留；請再按儲存確認。</p></div>' : ''}<p class="sub" style="margin-top:8px">新增警員時入職日期預設為今天，仍可修改。職位變更預設登記當天升降職日期，也可手動修改。入職、升職、降職、離職高亮依填寫日期的台灣時間 00:00 起算，持續時間依後台設定，日期修正後立即重新判定；日期未知不顯示該事件高亮。期限內回復原職位時，未手動修改的升降職日期也會回復。日數依日期自動計算。</p></fieldset>`;
+    return `<fieldset><legend>人事與聯絡資訊</legend><div class="fields-grid">${text('phone', '電話', 80)}${text('bbcall', 'BB Call號碼', 80)}<label class="field">私人櫃號碼<input id="extra-locker" inputmode="numeric" maxlength="80" value="${esc(o?.locker ?? '')}" placeholder="1–100（選填）"><span class="sub">限 1 至 100 的整數；在職警員不可重複，離職者櫃號可再使用。</span></label>${text('discord', 'Discord', 100)}</div><label class="field" style="margin-top:12px">備註<textarea id="extra-notes" maxlength="2000" rows="3">${esc(o?.notes ?? '')}</textarea></label></fieldset><fieldset><legend>獎懲紀錄 / 次數</legend><div class="fields-grid">${(o ? ['rewards', 'penalties'] : ['penalties']).map(k => `<label class="field">${k === 'penalties' ? '懲罰次數' : '獎勵次數'}<input type="number" id="extra-${k}" min="0" max="9999" step="1" required value="${o?.[k] ?? 0}"></label>`).join('')}</div></fieldset><fieldset><legend>人事日期 / 日數自動計算</legend><div class="fields-grid">${date('hireDate', '入職日期')}${date('promotionDate', '最近升職日期')}${date('resignationDate', '離職日期')}${date('demotionDate', '最近降職日期')}</div><label class="field" style="margin-top:10px"><span><input type="checkbox" id="extra-former" ${o && app.personnel.isFormer(o) ? 'checked' : ''}> 離職／革職（日期可未知）</span></label>${o && app.personnel.isFormer(o) ? '<div class="restore-entry" style="margin-top:12px"><button type="button" class="primary" id="restoreOfficer">恢復在職（加回警員名冊）</button><p class="sub" id="restoreHint" style="margin-top:8px">按下恢復在職會清除離職日期及離職標記，原有職位與部門任職資料保留；請再按儲存確認。</p></div>' : ''}<p class="sub" style="margin-top:8px">新增警員時入職日期預設為今天，仍可修改。職位變更預設登記當天升降職日期，也可手動修改。入職、升職、降職、離職高亮依填寫日期的台灣時間 00:00 起算，持續時間依後台設定，日期修正後立即重新判定；日期未知不顯示該事件高亮。期限內回復原職位時，未手動修改的升降職日期也會回復。日數依日期自動計算。</p></fieldset>`;
   }
 
   function readProfile(o) {
@@ -626,7 +643,7 @@ const createRoster = app => {
       ...app.personnel.extraDates,
     ])
       x[k] = $('extra-' + k).value.trim();
-    for (const k of ['rewards', 'penalties']) x[k] = Number($('extra-' + k).value);
+    for (const k of ['rewards', 'penalties']) x[k] = $('extra-' + k) ? Number($('extra-' + k).value) : (o?.[k] ?? 0);
     if (!o && !x.hireDate) x.hireDate = app.personnel.todayDate();
     const result = app.personnel.extras(x);
     for (const k of app.personnel.extraDates) {
@@ -656,7 +673,7 @@ const createRoster = app => {
     openModal(
       'PERSONNEL / RECORD ENTRY',
       o ? '編輯警員' : '新增警員',
-      `<label class="field">警員中文姓名<input id="oName" required maxlength="80" value="${esc(o?.name)}" placeholder="輸入中文姓名"></label><label class="field">英文簡稱<input id="oEnglishName" maxlength="100" value="${esc(o?.englishName)}" placeholder="例如：W.W. Liuli（選填）"></label><label class="field">警員編號<input id="oNumber" required inputmode="numeric" maxlength="20" value="${esc(o?.number)}" placeholder="例如：100"><span class="sub">限 100 至 999 的整數，警編不可重複。</span></label><label class="field">職位<select id="oRank">${options('ranks', o?.rank)}</select></label><div><span class="sub">警銜（依職位自動顯示）</span><div id="oInsignia" class="rank-preview">${app.core.rankInsignia(o?.rank ?? app.station.lowest('ranks'))}</div></div><div><span class="sub">車輛資格（依階級自動判定）</span><div id="oVehicle" style="margin-top:5px">${app.core.vehicleQualification(o?.rank ?? app.station.lowest('ranks'))}</div></div><fieldset><legend>任職部門（可複選）</legend><p class="sub">勾選部門後，選擇對應的部門職位。</p>${membership.length ? membership.join('') : '<p class="sub">目前尚無部門，可先登記警員，之後再至部門管理新增。</p>'}</fieldset>${profileFields(o)}`,
+      `<label class="field">警員中文姓名<input id="oName" required maxlength="80" value="${esc(o?.name)}" placeholder="輸入中文姓名"></label><label class="field">英文簡稱<input id="oEnglishName" maxlength="100" value="${esc(o?.englishName)}" placeholder="例如：W.W. Liuli（選填）"></label><label class="field">警員編號<input id="oNumber" required inputmode="numeric" maxlength="20" value="${esc(o?.number)}" placeholder="例如：100"><span class="sub">限 100 至 999 的整數，警編不可重複。</span></label><label class="field">職位<select id="oRank">${options('ranks', o?.rank)}</select></label><div><span class="sub">警銜（依職位自動顯示）</span><div id="oInsignia" class="rank-preview">${app.core.rankInsignia(o?.rank ?? app.station.lowest('ranks'))}</div>${!o ? `<div class="locker-availability"><button type="button" id="showAvailableLockers" aria-expanded="false" aria-controls="availableLockers">顯示可用私人櫃號碼</button><div id="availableLockers" hidden></div></div>` : ''}</div><div><span class="sub">車輛資格（依階級自動判定）</span><div id="oVehicle" style="margin-top:5px">${app.core.vehicleQualification(o?.rank ?? app.station.lowest('ranks'))}</div></div>${o ? `<fieldset><legend>任職部門（可複選）</legend><p class="sub">勾選部門後，選擇對應的部門職位。</p>${membership.length ? membership.join('') : '<p class="sub">目前尚無部門，可先登記警員，之後再至部門管理新增。</p>'}</fieldset>` : ''}${profileFields(o)}`,
       () => {
         const name = $('oName').value.trim(),
           englishName = $('oEnglishName').value.trim(),
@@ -668,7 +685,7 @@ const createRoster = app => {
           shared.data.officers.some(x => x.id !== id && identifierKey(x.number) === identifierKey(number))
         )
           return fieldError('此警編已存在（前導零不影響警編唯一性）。');
-        const memberships = ds.flatMap((d, i) =>
+        const memberships = !o ? [] : ds.flatMap((d, i) =>
           document.querySelector(`[data-member="${i}"]`).checked
             ? [
                 {
@@ -690,13 +707,8 @@ const createRoster = app => {
           return fieldError(err.message);
         }
         if (rangeError('locker', profile.locker)) return fieldError(rangeError('locker', profile.locker));
-        if (
-          profile.locker &&
-          shared.data.officers.some(
-            x => x.id !== id && identifierKey(x.locker) === identifierKey(profile.locker)
-          )
-        )
-          return fieldError('此私人櫃號碼已存在，請使用其他號碼。');
+        if (lockerConflict(profile.locker, id, app.personnel.isFormer(profile)))
+          return fieldError('此私人櫃號碼已由在職警員使用，請選擇其他號碼或留空。');
         const obj = {
           id: o?.id ?? uid(),
           name,
@@ -732,6 +744,38 @@ const createRoster = app => {
         );
       }
     );
+    const availableButton = $('showAvailableLockers');
+    if (availableButton) {
+      const panel = $('availableLockers');
+      availableButton.addEventListener('click', () => {
+        if (!panel.hidden) {
+          panel.hidden = true;
+          availableButton.setAttribute('aria-expanded', 'false');
+          availableButton.textContent = '顯示可用私人櫃號碼';
+          return;
+        }
+        const numbers = availableLockerNumbers();
+        panel.innerHTML = '<p class="sub">目前可用 ' + numbers.length + ' / 100 個 · 離職／革職櫃號可重新使用。點擊號碼可自動填入。</p>' +
+          (numbers.length ? '<div class="locker-number-grid">' + numbers.map(n => '<button type="button" class="small" data-locker-number="' + n + '">' + n + '</button>').join('') + '</div>' : '<p class="error">目前沒有可用私人櫃號碼。</p>');
+        panel.hidden = false;
+        availableButton.setAttribute('aria-expanded', 'true');
+        availableButton.textContent = '隱藏可用私人櫃號碼';
+      });
+      panel.addEventListener('click', e => {
+        const button = e.target.closest('[data-locker-number]');
+        if (!button) return;
+        const value = button.dataset.lockerNumber;
+        if (lockerConflict(value)) {
+          availableButton.click();
+          availableButton.click();
+          return;
+        }
+        const input = $('extra-locker');
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+      });
+    }
     const restore = () => {
       $('extra-former').checked = false;
       $('extra-resignationDate').value = '';
@@ -753,12 +797,22 @@ const createRoster = app => {
       input.insertAdjacentElement('afterend', msg);
       const check = () => {
         const k = identifierKey(input.value),
-          conflict = k && shared.data.officers.find(x => x.id !== id && identifierKey(x[field]) === k);
+          conflict = k && (field === 'locker'
+            ? lockerConflict(input.value, id, app.personnel.isFormer({
+                former: $('extra-former').checked,
+                resignationDate: $('extra-resignationDate').value
+              }))
+            : shared.data.officers.find(x => x.id !== id && identifierKey(x[field]) === k));
         const invalid = rangeError(field, input.value);
         msg.textContent = invalid || (conflict ? label + '已由 ' + conflict.name + ' 使用。' : '');
         input.setAttribute('aria-invalid', invalid || conflict ? 'true' : 'false');
       };
       input.addEventListener('input', check);
+      if (field === 'locker') {
+        $('extra-former').addEventListener('change', check);
+        $('extra-resignationDate').addEventListener('input', check);
+        $('restoreOfficer')?.addEventListener('click', check);
+      }
       check();
     }
     $('oRank').addEventListener('change', () => {
@@ -879,6 +933,8 @@ const createRoster = app => {
   return Object.freeze({
     identifierIssue,
     duplicateGroups,
+    lockerConflict,
+    availableLockerNumbers,
     canFilterPersonnel,
     personnelFilterBar,
     renderOfficers,

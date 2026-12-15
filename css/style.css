@@ -1018,3 +1018,13 @@
  .issue-list .issue-card th:nth-child(3){width:16%}
  .issue-list .issue-card th:nth-child(4){width:29%}
 }
+
+/* V7.71 可用私人櫃號碼 */
+.locker-availability{margin-top:10px;display:grid;gap:8px;justify-items:start}
+#availableLockers{width:100%;min-width:0;border:1px solid var(--line);background:var(--panel2);padding:10px;border-radius:5px}
+#availableLockers[hidden]{display:none}
+#availableLockers .sub{margin:0 0 8px;color:var(--muted)}
+.locker-number-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:5px}
+.locker-number-grid button{min-width:0;padding:7px 4px;min-height:36px;font-variant-numeric:tabular-nums;color:var(--gold);white-space:nowrap}
+.locker-number-grid button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+@media(max-width:600px){.locker-number-grid button{min-height:44px}}

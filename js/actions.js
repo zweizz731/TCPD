@@ -233,10 +233,17 @@ const createActions = app => {
         }
         case 'restore-officer':
           if (o && app.personnel.isFormer(o)) {
+            if (app.roster.lockerConflict(o.locker, o.id)) {
+              app.roster.officerModal(o.id);
+              notify('原私人櫃號碼已由在職警員使用；恢復在職前請更換櫃號或留空。');
+              return;
+            }
             confirmModal(
               '回復職位',
               `確定將 ${o.number} · ${o.name} 恢復在職？原職位及部門任職紀錄將保留，離職日期與標記將清除。`,
               () => {
+                if (app.roster.lockerConflict(o.locker, o.id))
+                  return app.navigation.fieldError('原私人櫃號碼已被使用，請取消後編輯警員，改用其他號碼或留空再恢復在職。');
                 o.former = false;
                 o.resignationDate = '';
                 o.formerAt = null;
