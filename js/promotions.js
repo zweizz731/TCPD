@@ -1,4 +1,4 @@
-/* TCPD-V7.58 */
+/* TCPD-V7.78 */
 'use strict';
 
 // 晉升公告預覽及複製
@@ -9,7 +9,7 @@ const createPromotions = app => {
   const { notify } = app.navigation;
 
   // 晉升名單只複製到本機，不傳送任何訊息。
-  shared.promotionCode = '01X';
+  shared.promotionCode = '0';
 
   const canCopyPromotion = () =>
     app.roster.canFilterPersonnel() && shared.active === 'officers' && !shared.profileId;
@@ -36,14 +36,14 @@ const createPromotions = app => {
       lines.push(promotionMention(o.name));
     }
     const tokens = {
-      警局簡稱: code, 警局名稱: name, 編號: shared.promotionCode || '01X',
+      警局簡稱: code, 警局名稱: name, 編號: shared.promotionCode || '0',
       日期: date.split('-').map(Number).join('-'), 名單: lines.join('\n'),
     };
     return template.replace(/\{(警局簡稱|警局名稱|編號|日期|名單)\}/g, (_, key) => tokens[key]);
   }
 
   function promotionCodeField() {
-    return `<label class="promotion-code">公告編號 <input type="text" data-promotion-code maxlength="12" placeholder="01X" autocomplete="off" value="${esc(shared.promotionCode)}"></label>`;
+    return `<label class="promotion-code">公告編號 <input type="text" data-promotion-code maxlength="12" placeholder="0" autocomplete="off" value="${esc(shared.promotionCode)}"></label>`;
   }
 
   function bindPromotionCode(box, refresh) {
