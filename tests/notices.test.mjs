@@ -30,6 +30,7 @@ function board(officers, feed) {
   });
   return {
     shared,
+    recentPromotions: app.notices.recentPromotions,
     refresh: app.notices.refreshV79Notices,
     show(time = now) {
       now = time;
@@ -155,4 +156,45 @@ test('雲端撤回或提前到期時，名冊不重複補列', async () => {
   feed.length = 0;
   await ui.refresh();
   assert.doesNotMatch(ui.show(), /<article/);
+});
+
+test('新入職公告依入職日零點起算，48 小時下架，滿七天不另發公告', async () => {
+  const officer = {id:'hire1',name:'新進警員',number:'',rank:12,hireDate:'2026-12-10'};
+  const ui=board([officer],[]);
+  await ui.refresh();
+  assert.doesNotMatch(ui.show(start-1),/v79-hire/);
+  assert.match(ui.show(start),/v79-hire.*入職.*新進警員.*成為 12/s);
+  assert.match(ui.show(end-1),/v79-hire/);
+  assert.doesNotMatch(ui.show(end),/v79-hire/);
+  assert.doesNotMatch(ui.show(start+7*86400000),/v79-hire/);
+  officer.hireDate='2026-12-17';
+  assert.doesNotMatch(ui.show(start+7*86400000-1),/v79-hire/);
+  assert.match(ui.show(start+7*86400000),/v79-hire/);
+  officer.hireDate='';
+  assert.doesNotMatch(ui.show(),/v79-hire/);
+});
+test('離職、未同步或日期無效不補入職公告，重用警編不合併人員', async () => {
+  const a={id:'old',name:'離職警員',number:'101',rank:12,hireDate:'2026-12-10',former:true};
+  const b={id:'new',name:'新進警員',number:'101',rank:12,hireDate:'2026-12-10'};
+  const c={id:'invalid',name:'日期錯誤',rank:12,hireDate:'2026-02-31'};
+  const ui=board([a,b,c],[]);
+  await ui.refresh();
+  assert.equal(ui.show().match(/<article/g)?.length,1);
+  assert.match(ui.show(),/新進警員/);
+  assert.doesNotMatch(ui.show(),/離職警員|日期錯誤/);
+  ui.shared.cloudPending=true;
+  assert.doesNotMatch(ui.show(),/v79-hire/);
+  ui.shared.cloudPending=false;
+  assert.match(ui.show(),/v79-hire/);
+});
+test('同一人入職及升職可顯示兩類公告，Discord 複製名單仍只含近期升職者', async () => {
+  const ui=board([
+    {id:'new',name:'只有入職',rank:12,hireDate:'2026-12-10'},
+    {id:'both',name:'入職後升職',rank:6,hireDate:'2026-12-10',promotionDate:'2026-12-11'},
+    {id:'promoted',name:'只有升職',rank:5,promotionDate:'2026-12-11'},
+    {id:'mature',name:'滿七天',rank:7,promotionDate:'2026-12-03'},
+  ],[]);
+  await ui.refresh();
+  assert.equal(ui.show().match(/<article/g)?.length,4);
+  assert.equal(ui.recentPromotions().people.map(o=>o.id).join(','),'both,promoted');
 });

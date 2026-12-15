@@ -1,4 +1,4 @@
-/* TCPD-V7.58 */
+/* TCPD-V7.77 */
 'use strict';
 
 // 人事異動公告與近期異動
@@ -76,6 +76,19 @@ const createNotices = app => {
         to_position: o.rank,
       });
     }
+    // 入職依名冊的生效日補列，與升降職同為 48 小時；不另產生滿七天公告。
+    // 只顯示已同步的在職資料，使用人員 ID 而非可重複使用的警編。
+    for (const o of shared.data.officers) {
+      if (app.personnel.isFormer(o) || !app.personnel.personnelDateHighlight(o.hireDate, now)) continue;
+      visible.push({
+        kind: 'hire',
+        officer_id: o.id,
+        effective_date: o.hireDate,
+        officer_name: o.name,
+        officer_number: o.number,
+        to_position: o.rank,
+      });
+    }
     return visible;
   }
 
@@ -106,7 +119,9 @@ const createNotices = app => {
     const rankLabel = x => (String(x).startsWith('former:') ? '離職' : ranks[Number(x)]?.[0] || '未知職位');
     const officer = `<span>${esc(a.officer_name || '—')} ${esc(a.officer_number || '—')}</span>`;
     const kindClass = `v79-${esc(a.kind)}`;
-    const detail = ['department_join', 'department_exit'].includes(a.kind)
+    const detail = a.kind === 'hire'
+      ? `<strong class="${kindClass} v713-notice-kind">入職</strong>${officer} <span><strong class="${kindClass}">成為 ${esc(rankLabel(a.to_position))}</strong></span>`
+      : ['department_join', 'department_exit'].includes(a.kind)
       ? `${officer} <strong class="${kindClass}">${a.kind === 'department_exit' ? '退出' : '加入'} ${esc(a.to_position || '—')}</strong>`
       : `<strong class="${kindClass} v713-notice-kind">${esc({ promotion: '升職', demotion: '降職', resignation: '離職', reinstatement: '復職' }[a.kind] || '異動')}</strong>${officer} <span>${a.from_position == null ? '' : esc(rankLabel(a.from_position)) + ' '}<strong class="${kindClass}">${a.from_position == null ? '至' : '⮕'} ${esc(rankLabel(a.to_position))}</strong></span>`;
     return `<article class="v78-career-item v712-notice-line">${noticeDate(a)}<div class="notice-detail">${detail}</div></article>`;
@@ -170,7 +185,7 @@ const createNotices = app => {
       .sort((a, b) => noticeTime(a) - noticeTime(b) || Number(a.id) - Number(b.id) || 0)
       .slice(-100);
     // 名冊日期精確到日，跨台灣午夜時立即重算，不等下一次雲端輪詢。
-    if (visible.some(isRankNotice)) {
+    if (visible.some(a => isRankNotice(a) || a.kind === 'hire')) {
       const today = Date.parse(app.personnel.todayDate(now) + 'T00:00:00+08:00');
       midnightTimer = setTimeout(renderV79Notices, today + 86400000 - now);
     }
