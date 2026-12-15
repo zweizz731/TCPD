@@ -114,15 +114,15 @@
 .catalog-paste{display:flex;justify-content:center;align-items:center;min-height:150px;padding:12px;border:1px dashed var(--gold);background:var(--tcpd-theme-bg-141c20,#141c20);cursor:pointer;text-align:center;color:var(--muted)}.catalog-paste:focus{outline:2px solid var(--gold);outline-offset:2px}.catalog-paste img{max-width:100%;max-height:280px;object-fit:contain}.catalog-paste [hidden]{display:none!important}.catalog-upload-actions{margin:10px 0;flex-wrap:wrap}.catalog-entry #catalogStatus{min-height:2.5em;margin-bottom:12px;white-space:normal;overflow-wrap:anywhere}.catalog-card-actions{padding:0 10px 10px;justify-content:flex-end}.catalog-entry .field{margin-top:12px}.vehicle-photo .muted{margin:auto}
 
 .main:has(.issue-list){margin-block:0}
-.issue-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,500px),1fr));gap:24px;align-items:start}
-.issue-group{min-width:0;display:grid;gap:14px;container:issue-group / inline-size}
+.issue-list{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+.issue-group{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .issue-group-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .issue-group-head h2{display:flex;align-items:center;gap:9px;color:var(--gold)}
 .issue-group-head h2::before{content:"";width:4px;height:1em;background:currentColor;border-radius:1px}
 .issue-group[data-register=exchange] h2{color:var(--green)}
 .issue-group-head::after{content:"";flex:1;order:1;border-top:1px solid var(--line)}
 .issue-group-head .sortnote{order:2;color:var(--muted);font:13px var(--sans)}
-.issue-card{border:1px solid var(--line);min-width:0;border-radius:3px;background:var(--panel2);overflow:hidden}
+.issue-card{border:1px solid var(--line);min-width:0;border-radius:3px;background:var(--panel2);overflow:hidden;container:issue-card / inline-size}
 .issue-card-head{background:var(--panel);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.issue-card-head .equip-label{min-width:0}.issue-card h3{margin:0;font-size:18px;overflow-wrap:anywhere}.issue-card table{min-width:460px}.issue-count{color:var(--green);font-weight:bold;white-space:nowrap}.issue-list .issue-empty{padding:18px;color:var(--muted)}.issue-picker{border:1px solid var(--line);max-height:42vh;overflow:auto;background:var(--panel2)}.issue-picker .issue-choice{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}.issue-choice:hover{background:var(--tcpd-theme-bg-29373e,#29373e)}.issue-choice input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--gold)}.issue-choice .issue-person{min-width:0;overflow-wrap:anywhere}.issue-choice .issue-rank{font-size:12px;color:var(--muted)}.issue-choice:has(input:checked){background:var(--tcpd-theme-bg-263c34,#263c34)}.issue-picker-title{position:sticky;top:0;background:var(--tcpd-theme-bg-354149,#354149);color:var(--gold);font-size:12px;padding:8px 12px;z-index:1}.issue-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.issue-controls input{flex:1;min-width:140px}.issue-item-preview{display:flex;align-items:center;gap:12px;min-height:40px}.issue-item-preview img{width:64px;height:64px;object-fit:contain}.issue-list .table-wrap{max-height:440px}.issue-card thead th{position:sticky;top:0;z-index:1}.issue-card .officer-english{display:block}.issue-card .issue-former{color:var(--red);font-size:11px}@media(max-width:550px){.issue-picker .issue-choice{gap:6px;padding:9px 6px}.issue-card-head{padding:10px}.issue-card table{min-width:0;table-layout:fixed}}
 .issue-card-head .actions{align-items:center;flex-wrap:wrap}
 .issue-summary{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -150,17 +150,17 @@
 .issue-fields .field,.issue-fields :is(input,select),.issue-card-head .equip-label>div{min-width:0}
 .issue-fields :is(input,select){width:100%}
 .issue-fields select:disabled{opacity:.55}
-@container issue-group (max-width:660px){
+@container issue-card (max-width:660px){
  .issue-card-head{padding:12px;gap:10px}
  .issue-card-head .actions{width:100%;gap:8px}
  .issue-card-head .issue-summary{margin-right:auto}
  .issue-card :is(th,td){padding-inline:10px;overflow-wrap:anywhere}
 }
-@container issue-group (max-width:450px){
+@container issue-card (max-width:450px){
  .issue-card :is(th,td){padding-inline:6px}
  .issue-card-head .issue-summary{flex-basis:auto}
 }
-@container issue-group (max-width:350px){
+@container issue-card (max-width:350px){
  .issue-card-head .issue-summary{flex-basis:100%}
 }
 .issue-searchbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
@@ -989,4 +989,32 @@
  .equipment-rule-group-general .rule-quantity-col{width:96px}
  .equipment-rule-group-general .rule-detail-table td,.equipment-rule-group-general .rule-detail-table th{padding-inline:10px}
  .equipment-rule-group-prohibited{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* V7.70 領用／兌換表：依主內容寬度，類別內左右兩張表格，窄畫面單欄。 */
+#view:has(.issue-list){container:issuance-page / inline-size}
+.issue-list .issue-group-head{grid-column:1/-1}
+.issue-list .issue-card table{width:100%;min-width:0;table-layout:fixed}
+.issue-list .issue-card :is(th,td){white-space:normal;overflow-wrap:anywhere}
+.issue-list .issue-card th:nth-child(1){width:34%}
+.issue-list .issue-card th:nth-child(2){width:20%}
+.issue-list .issue-card th:nth-child(3){width:14%}
+.issue-list .issue-card th:nth-child(4){width:32%}
+@container issuance-page (min-width:940px){
+ .issue-list .issue-group{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+ /* 若領用與兌換各只有一張表，亦可左右並排，且各保留分類標題。 */
+ .issue-list:has(>.issue-group+.issue-group):not(:has(>.issue-group>.issue-card~.issue-card)){grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+ .issue-list:has(>.issue-group+.issue-group):not(:has(>.issue-group>.issue-card~.issue-card))>.issue-group{grid-template-columns:minmax(0,1fr)}
+}
+@container issue-card (max-width:660px){
+ .issue-list .issue-card :is(th,td){padding:9px 7px;font-size:13px;letter-spacing:normal}
+ .issue-list .issue-card thead th{font-size:12px}
+ .issue-list .issue-card h3{font-size:17px}
+ .issue-list .issue-card .actions{white-space:normal}
+}
+@container issue-card (max-width:380px){
+ .issue-list .issue-card :is(th,td){padding-inline:5px;font-size:12px}
+ .issue-list .issue-card th:nth-child(2){width:21%}
+ .issue-list .issue-card th:nth-child(3){width:16%}
+ .issue-list .issue-card th:nth-child(4){width:29%}
 }
