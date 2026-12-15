@@ -12,6 +12,8 @@ function env(initial, denied = false) {
     replaceChildren(...children) { this.children = children; },
     showModal() { this.open = true; }, close() { this.open = false; this.events.close?.(); } });
   for (const id of ['tcpdThemeDialog','tcpdThemeSelect','tcpdThemeOpen','tcpdThemeReset','tcpdThemeClose','tcpdThemePreview','tcpdThemeStatus']) elements[id] = element();
+  const frameRoot = { attrs: {}, setAttribute(k,v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+  elements.fineLiveFrame = { ...element(), srcdoc: 'existing case', contentDocument: { documentElement: frameRoot } };
   const document = { documentElement: { setAttribute(k,v) { attrs[k] = v; }, removeAttribute(k) { delete attrs[k]; } },
     getElementById: id => elements[id], createElement: element, addEventListener: (k,f) => events[k] = f };
   const localStorage = { getItem(k) { assert.equal(k,key); if (denied) throw Error(); return stored; },
@@ -22,17 +24,20 @@ function env(initial, denied = false) {
   events.DOMContentLoaded();
   return { attrs, elements, get stored() { return stored; }, external(v) { stored=v; windowEvents.storage({key}); } };
 }
-test('V7.62 default, optional control, seven themes and reset', () => {
+test('V7.62 default, optional control, ten themes and reset', () => {
   const e=env(null); assert.equal(e.attrs['data-tcpd-theme'],undefined);
   assert.equal(e.elements.tcpdThemeOpen.hidden,false);
   e.elements.tcpdThemeOpen.events.click(); assert.equal(e.elements.tcpdThemeDialog.open,true);
-  for (const theme of ['beige','green','amber','paper','folder','wood']) {
+  for (const theme of ['beige','green','amber','paper','folder','wood','girl','nightgirl','sakura']) {
     e.elements.tcpdThemeSelect.value=theme; e.elements.tcpdThemeSelect.events.change();
     assert.equal(e.attrs['data-tcpd-theme'],theme); assert.equal(e.stored,theme);
     assert.equal(e.elements.tcpdThemePreview.children.length,5);
+    assert.equal(e.elements.fineLiveFrame.contentDocument.documentElement.attrs['data-tcpd-theme'],theme);
+    assert.equal(e.elements.fineLiveFrame.srcdoc,'existing case');
   }
   e.elements.tcpdThemeReset.events.click(); assert.equal(e.stored,null);
   assert.equal(e.attrs['data-tcpd-theme'],undefined);
+  assert.equal(e.elements.fineLiveFrame.contentDocument.documentElement.attrs['data-tcpd-theme'],undefined);
   e.elements.tcpdThemeClose.events.click(); assert.equal(e.elements.tcpdThemeDialog.open,false);
 });
 test('saved preference, invalid fallback, cross-tab updates and blocked storage', () => {
