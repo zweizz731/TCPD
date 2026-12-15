@@ -61,11 +61,11 @@ const createData = app => {
       if (!o || typeof o !== 'object') throw Error('警員資料無效。');
       const n = key(o.number, 20, /^[1-9][0-9]{2}$/, '警員編號');
       const l = key(o.locker, 80, /^([1-9][0-9]?|100)$/, '私人櫃號碼');
-      if (n && numbers.has(n)) throw Error('警員編號重複：' + n + '（含離職名冊）');
-      if (n) numbers.add(n);
-      if (l && !app.personnel.isFormer(o)) {
-        if (lockers.has(l)) throw Error('在職私人櫃號碼重複：' + l);
-        lockers.add(l);
+      if (!app.personnel.isFormer(o)) {
+        if (n && numbers.has(n)) throw Error('在職警員編號重複：' + n);
+        if (n) numbers.add(n);
+        if (l && lockers.has(l)) throw Error('在職私人櫃號碼重複：' + l);
+        if (l) lockers.add(l);
       }
     }
   }
