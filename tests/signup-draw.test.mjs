@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+const source=readFileSync(new URL('../js/signups.js',import.meta.url),'utf8');
+function api(admin){
+ const shared={active:'signups',isAdmin:admin,authToken:admin?'test':null},app={shared,core:{$:()=>null,esc:x=>String(x??'')},navigation:{},};
+ return runInNewContext(source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ isDraw,fixedError,availableCount,details,roster,dateLabel,render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)',{app});
+}
+const e={id:'x',title:'Test',meeting:'2026-12-20T20:00',deadline:'2026-12-20T19:00',place:'Test',slots:3,reserve:1,entries:[{id:'a',number:'121',name:'A',ms:1797000000000,present:true},{id:'b',number:'333',name:'B',ms:1797000000001}],availableCount:1,mode:'draw'};
+test('draw and normal cards keep separate labels and attendance visibility',()=>{
+ const admin=api(true),viewer=api(false);
+ assert.match(admin.details(e,false),/可出席 1 \/ 2 人/);
+ assert.match(viewer.details(e,false),/可出席 1 \/ 2 人/);
+ assert.match(admin.details(e,false),/結算日期/);
+ assert.match(admin.details(e,true),/已到結算時間/);
+ assert.match(admin.roster(e),/可出席/);
+ assert.match(admin.roster(e),/抽選時間/);
+ assert.doesNotMatch(viewer.roster(e),/data-attendance/);
+ assert.match(admin.details({...e,mode:'open'},false),/報名截止/);
+ assert.match(admin.details({...e,mode:'open'},false),/已出席 1 \/ 2 人/);
+ assert.match(source,/form\.hidden = isDraw\(event\)/);
+});
+test('fixed slots are optional, unique and limited to regular slots',()=>{
+ const a=api(true);
+ assert.equal(a.fixedError([],1),'');assert.equal(a.fixedError(['121','420'],2),'');
+ assert.notEqual(a.fixedError(['121','420'],1),'');assert.notEqual(a.fixedError(['121','121'],2),'');assert.notEqual(a.fixedError(['333'],2),'');
+ assert.equal(a.dateLabel(true),'結算');assert.equal(a.dateLabel(false),'報名截止');
+});

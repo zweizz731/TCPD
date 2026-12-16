@@ -80,7 +80,7 @@ const createNavigation = app => {
       '表內名單依職位及警編排列',
       '＋ 新增表格',
     ],
-    signups: ['06B / OPERATION SIGN-UP', '行動報名', '輸入警編報名，額滿後依序列入備選。', '＋ 新增行動'],
+    signups: ['06B / OPERATION SIGN-UP', '行動報名', '一般報名或公平抽選 · 在職警員行動名單', '＋ 新增行動'],
     vehicles: ['07 / VEHICLE REGISTER', '警用車輛', '遊戲內警車圖鑑 · A、B、C、D 級車輛', '＋ 新增車輛'],
     uniform: ['03 / UNIFORM STANDARDS', '基礎警服', '警服規範 · 階級、性別、服裝編號及款式', '＋ 新增警服'],
     history: ['11 / AUDIT TRAIL', '歷史更動紀錄', '更動前後比對 · 依後台設定保留紀錄', ''],
