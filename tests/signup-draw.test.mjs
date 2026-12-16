@@ -38,3 +38,17 @@ test('draw replacements are submitted only by the edit action and checked office
  assert.match(source,/移除並補抽/);
  assert.match(source,/刪除整張表單不會扣除抽選計數/);
 });
+
+test('settlement selects existing ordinary attendance only, draw availability is independent, reopen preserves prior actual',()=>{
+ const app={shared:{},core:{$:()=>null,esc:x=>String(x??'')},navigation:{}};
+ const a=runInNewContext(source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ settlementCandidates, render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)',{app});
+ const entries=[{id:'a',present:true},{id:'b',present:false}];
+ assert.equal([...a.settlementCandidates({mode:'open',entries}).selected].join(','),'a');
+ assert.equal(a.settlementCandidates({mode:'draw',entries}).selected.size,0);
+ const corrected=a.settlementCandidates({mode:'open',entries,settlementPrepared:true,actualEntries:[{id:'b'},{id:'c'}]});
+ assert.equal(corrected.people.length,3);assert.equal([...corrected.selected].join(','),'b,c');
+ assert.equal(a.settlementCandidates({mode:'open',entries,settlementPrepared:true,actualEntries:[]}).selected.size,0);
+ assert.match(source,/data-signup-settle/);assert.match(source,/data-signup-unsettle/);
+ assert.match(source,/event\.settled \|\| \(!waiting && unavailable\)/);assert.match(source,/actualIds,extraBadges/);
+ assert.match(source,/signupSettleConfirm/);
+});
