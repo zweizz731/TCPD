@@ -1,4 +1,4 @@
-/* TCPD-V7.84 */
+/* TCPD-V7.85 */
 'use strict';
 
 // 行動報名獨立同步，不透過整份名冊的儲存佇列。
@@ -11,6 +11,7 @@ const createSignups = app => {
   const capacity = event => event.slots + event.reserve;
   const isDraw = event => event?.mode === 'draw';
   const fixedBadges = ['121','420','999','250'];
+  const removable = p => p.present !== true;
   const dateLabel = draw => draw ? '結算' : '報名截止';
   const availableCount = event => Number.isInteger(event.availableCount) ? event.availableCount : event.entries.filter(p => p.present).length;
   const fixedError = (fixed,slots) => fixed.length > slots ? '固定警員人數不可超過預計人數。' : new Set(fixed).size !== fixed.length || fixed.some(b => !fixedBadges.includes(b)) ? '固定警編無效。' : '';
@@ -310,7 +311,7 @@ const createSignups = app => {
   }
 
   function remove(event) {
-    manageModal('刪除行動', `<p>確定刪除「${esc(event.title)}」及其 ${event.entries.length} 筆報名紀錄？</p>`,
+    manageModal('刪除行動', `<p>確定刪除「${esc(event.title)}」及其 ${event.entries.length} 筆報名紀錄？</p>${isDraw(event)?'<p class="muted">刪除整張表單不會扣除抽選計數。</p>':''}`,
       '確認刪除', 'delete', () => ({ id: event.id, version: event.version }), '行動已刪除。');
   }
 
@@ -342,6 +343,7 @@ const createSignups = app => {
     if (!canManage()) return;
     const entries = (event?.entries || []).map(p => ({ ...p }));
     const existingDraw = isDraw(event);
+    const removedIds = new Set();
     const html = `<div class="signup-fields">
       ${!event ? '<label class="field">行動類型<select id="signupMode"><option value="open">一般報名</option><option value="draw">抽選報名</option></select></label>' : existingDraw ? '<p class="signup-present">抽選報名 · 已建立抽選名單</p>' : ''}
       <label class="field">標題<input id="signupTitle" required maxlength="100" value="${esc(event?.title)}" placeholder="輸入行動名稱"></label>
@@ -357,7 +359,7 @@ const createSignups = app => {
         <label class="field">預留備選（人）<input type="number" inputmode="numeric" required min="0" max="999" id="signupReserve" ${existingDraw?'readonly':''} value="${event?.reserve ?? 0}"></label>
       </div>
       ${!event ? '<fieldset id="signupFixed" hidden><legend>指定正取警員（選填）</legend><div style="display:flex;gap:16px;flex-wrap:wrap">'+fixedBadges.map(b=>'<label style="display:inline-flex;align-items:center;gap:7px"><input style="width:auto;min-width:0" type="checkbox" name="signupFixedBadge" value="'+b+'">'+b+'</label>').join('')+'</div><p class="sub">勾選者直接加入正取；其餘名額優先抽選次數較少的在職警員。未勾選的這四位也不進入抽選池。</p></fieldset>' : ''}
-      ${existingDraw ? '<p class="muted">抽選名單已固定，可調整時間、地點與標題，並於行動表單勾選可出席人員。</p>' : ''}
+      ${existingDraw ? '<section><h3>抽選名單</h3><p class="muted">僅可移除未勾選可出席的警員。儲存時自動補抽，保留原順位；取消編輯不影響名單或計數。</p><div id="signupDrawOrder"></div><p id="signupDrawChanges" class="sub" role="status"></p></section>' : ''}
       ${entries.length && !existingDraw ? '<section><h3>報名順序</h3><p class="muted">用箭頭調整順位，修改警編可更換人選。儲存後生效。</p><div id="signupOrder"></div></section>' : ''}
       </div>`;
 
@@ -371,7 +373,7 @@ const createSignups = app => {
       const draw = existingDraw || (!event && $('signupMode').value === 'draw');
       if(draw && !args.deadline) return fieldError('請輸入結算日期與時間。');
       if(!event){args.mode=draw?'draw':'open';if(draw){args.fixed=[...$('signupFixed').querySelectorAll('input:checked')].map(x=>x.value);const problem=fixedError(args.fixed,args.slots);if(problem)return fieldError(problem);}}
-      if(event && existingDraw){args.id=event.id;args.version=event.version;return args;}
+      if(event && existingDraw){args.id=event.id;args.version=event.version;if(removedIds.size){if(!confirm(`確定移除 ${removedIds.size} 位不能出席的警員並補抽相同名額？`))return;args.removeIds=[...removedIds];}return args;}
       if (event) {
         if (new Set(entries.map(p => p.number)).size !== entries.length) return fieldError('警編不可重複。');
         if (entries.length > capacity(args) && capacity(args) < capacity(event))
@@ -426,7 +428,16 @@ const createSignups = app => {
     }
     if(!event)$('signupMode').onchange=updateMode;
     updateMode();
-    if (!entries.length || existingDraw) return;
+    if(existingDraw){
+      const root=$('signupDrawOrder');
+      function drawReplacementOrder(){
+        root.innerHTML=entries.map((p,i)=>`<div class="signup-order-row" style="grid-template-columns:32px minmax(0,1fr) auto auto"><strong>${i+1}</strong><span>${esc(p.number)} · ${esc(p.name)}${removedIds.has(p.id)?'（待補抽）':''}</span><span class="muted">${p.present?'可出席':'未勾選'}</span><button type="button" class="${removedIds.has(p.id)?'small':'small danger'}" data-replace="${i}" ${removable(p)?'':'disabled'}>${removedIds.has(p.id)?'取消移除':'移除並補抽'}</button></div>`).join('');
+        root.querySelectorAll('[data-replace]').forEach(b=>b.onclick=()=>{const p=entries[Number(b.dataset.replace)];if(!canManage()||!p||!removable(p)||$('modalSave').disabled)return;if(removedIds.has(p.id))removedIds.delete(p.id);else removedIds.add(p.id);drawReplacementOrder()});
+        $('signupDrawChanges').textContent=removedIds.size?`儲存時將補抽 ${removedIds.size} 位警員。`:'尚未移除任何警員。';
+      }
+      drawReplacementOrder();return;
+    }
+    if (!entries.length) return;
     const order = $('signupOrder');
 
     function drawOrder() {

@@ -27,3 +27,14 @@ test('fixed slots are optional, unique and limited to regular slots',()=>{
  assert.notEqual(a.fixedError(['121','420'],1),'');assert.notEqual(a.fixedError(['121','121'],2),'');assert.notEqual(a.fixedError(['333'],2),'');
  assert.equal(a.dateLabel(true),'結算');assert.equal(a.dateLabel(false),'報名截止');
 });
+
+test('draw replacements are submitted only by the edit action and checked officers are protected',()=>{
+ const app={shared:{},core:{$:()=>null,esc:x=>String(x??'')},navigation:{}};
+ const a=runInNewContext(source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ removable, render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)',{app});
+ assert.equal(a.removable({present:true}),false);
+ assert.equal(a.removable({present:false}),true);
+ assert.equal(a.removable({}),true);
+ assert.match(source,/args\.removeIds=\[\.\.\.removedIds\]/);
+ assert.match(source,/移除並補抽/);
+ assert.match(source,/刪除整張表單不會扣除抽選計數/);
+});
