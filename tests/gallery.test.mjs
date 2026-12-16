@@ -25,18 +25,25 @@ test('upload input and frontend validation accept only PNG originals',()=>{
  assert.match(source,/thumb\.jpg/);
 });
 
-test('V7.82 each full-photo page retains pins, stable tilt, and individual layout cells',()=>{
- const make=tag=>({tag,children:[],className:'',attrs:{},style:{values:{},setProperty(k,v){this.values[k]=v}},setAttribute(k,v){this.attrs[k]=v},append(...n){this.children.push(...n)},addEventListener(){}});
- const document={createElement:make};
- const app={shared:{active:'gallery'},core:{$:()=>null},config:{AUTH_URL:'https://test.example/auth/v1'}};
+test('all photo pages share identical pinned cards and automatic pagination',()=>{
+ const make=tag=>({tag,children:[],className:'',dataset:{},attrs:{},style:{values:{},setProperty(k,v){this.values[k]=v}},setAttribute(k,v){this.attrs[k]=v},append(...n){this.children.push(...n)},addEventListener(){}});
+ const document={createElement:make},app={shared:{active:'gallery'},core:{$:()=>null},config:{AUTH_URL:'https://test.example/auth/v1'}};
  const api=runInNewContext(source.replace('return Object.freeze({render,sync,bindEvents,editing:', 'return Object.freeze({card,pageRows,pagesFor,pageSize,render,sync,bindEvents,editing:')+'\ncreateGallery(app)',{app,document});
  const p={id:'00000000-0000-0000-0000-000000000001',mime:'image/png',width:1920,height:1080};
- const first=api.card(p,0,true),slot=api.card(p,0,false),detail=slot.children[0];
- assert.equal(first.className,'gallery-photo');assert.equal(slot.className,'gallery-slot');assert.equal(detail.className,'gallery-photo');
+ const first=api.card(p,0,true),detail=api.card(p,0,false);
+ assert.equal(first.className,'gallery-photo');assert.equal(detail.className,'gallery-photo');
  assert.equal(detail.children[1].className,'gallery-pin');assert.equal(detail.style.values['--angle'],first.style.values['--angle']);
- assert.equal(detail.children[0].width,1920);assert.equal(detail.children[0].height,1080);
  assert.equal(detail.children[0].src,first.children[0].src);
- const photos=Array.from({length:49},(_,i)=>i);
- assert.equal(api.pagesFor(49,24),4);assert.equal(api.pageRows(photos,1,24).length,49);assert.equal(api.pageRows(photos,2,24).length,24);assert.equal(api.pageRows(photos,3,24).length,24);assert.equal(api.pageRows(photos,4,24).length,1);
- assert.match(source,/container-type:size/);assert.match(source,/--safe-w/);assert.match(source,/rotate\(var\(--angle\)\)/);
+ const photos=Array.from({length:60},(_,i)=>i);
+ assert.equal(api.pagesFor(60,24),4);assert.equal(api.pageRows(photos,1,24).length,60);assert.equal(api.pageRows(photos,2,24).length,24);assert.equal(api.pageRows(photos,3,24).length,24);assert.equal(api.pageRows(photos,4,24).length,12);
+ assert.match(source,/a\.className='gallery-collage'/);
+});
+test('batch processing continues after an individual failure, stops on lost authorization',async()=>{
+ const app={shared:{},core:{$:()=>null},config:{AUTH_URL:'https://test.example/auth/v1'}};
+ const api=runInNewContext(source.replace('return Object.freeze({render,sync,bindEvents,editing:', 'return Object.freeze({runBatch,fileProblem,render,sync,bindEvents,editing:')+'\ncreateGallery(app)',{app});
+ const files=[1,2,3,4];let allowed=true;
+ const result=await api.runBatch(files,()=>allowed,async n=>{if(n===2)throw Error('test error');if(n===3)allowed=false});
+ assert.equal(result.done.join(','),'1,3');assert.equal(result.failed.length,1);assert.equal(result.failed[0].item,2);assert.equal(result.remaining.join(','),'4');
+ assert.equal(api.fileProblem({type:'image/png',size:1000}),'');assert.equal(!!api.fileProblem({type:'image/jpeg',size:1000}),true);assert.equal(!!api.fileProblem({type:'image/png',size:10000001}),true);
+ assert.match(source,/accept="image\/png,\.png" multiple/);assert.match(source,/await fetch\(original\(p\)\)/);assert.match(source,/link\.download=/);assert.match(source,/shared\.authToken===token&&shared\.accessEpoch===epoch/);
 });
