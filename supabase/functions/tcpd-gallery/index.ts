@@ -1,4 +1,4 @@
-// TCPD V7.80 gallery: public, bounded sharing; admin-only deletion.
+// TCPD V7.81 gallery: PNG originals, storage capacity guard, admin-only deletion.
 const base=Deno.env.get('SUPABASE_URL')!;
 const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const bucket='tcpd-gallery';
@@ -60,7 +60,7 @@ Deno.serve(async req=>{
   const width=Number(data.get('width')),height=Number(data.get('height'));
   if(!(original instanceof File)||!(thumb instanceof File)||original.size<1||original.size>10000000||thumb.size<1||thumb.size>200000||!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>12000||height>12000||width*height>40000000)return answer(400,{error:'圖片大小或解析度超出限制'});
   mime=await kind(original);
-  if(!extension(mime)||original.type!==mime||await kind(thumb)!=='image/jpeg')return answer(400,{error:'僅支援 PNG、JPG、WebP 圖片'});
+  if(mime!=='image/png'||original.type!=='image/png'||thumb.type!=='image/jpeg'||await kind(thumb)!=='image/jpeg')return answer(400,{error:'原圖僅支援 PNG 格式'});
   id=await rpc('tcpd_gallery_reserve',{p_mime:mime,p_bytes:original.size,p_thumb_bytes:thumb.size,p_width:width,p_height:height});
   if(typeof id!=='string'||!uuid.test(id))throw Error('Invalid reservation');
   const [originalPath,thumbPath]=paths(id,mime);
@@ -74,7 +74,6 @@ Deno.serve(async req=>{
   }
   const message=e instanceof Error?e.message:'';
   if(message.includes('GALLERY_CAPACITY'))return answer(409,{error:'照片牆容量已達保護上限（900 MB 或 2,500 張）'});
-  if(message.includes('GALLERY_DAILY_LIMIT'))return answer(429,{error:'最近 24 小時分享已達 60 張，請稍後再試'});
   return answer(500,{error:'分享失敗，請重新整理後再試'});
  }
 });
