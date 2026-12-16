@@ -1,4 +1,4 @@
-/* TCPD-V7.88 */
+/* TCPD-V7.89 */
 'use strict';
 
 // 行動報名獨立同步，不透過整份名冊的儲存佇列。
@@ -16,6 +16,24 @@ const createSignups = app => {
   const capacity = event => event.slots + event.reserve;
   const isDraw = event => event?.mode === 'draw';
   const fixedBadges = ['121','420','999','250'];
+  const drawRank = (event,i) => isDraw(event) && Number.isInteger(event.entries[i]?.drawSlot) ? event.entries[i].drawSlot : Math.min(i+1,capacity(event));
+  const mainFilled = event => isDraw(event)?event.entries.filter((_,i)=>drawRank(event,i)<=event.slots).length:Math.min(event.slots,event.entries.length);
+  const creationRequests = new Map();
+  function creationKey(args){
+    let actor=shared.adminLevel;
+    try{actor=JSON.parse(atob(shared.authToken.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub||actor}catch{}
+    return 'tcpd.signup.create.v1:'+actor+':'+JSON.stringify(args);
+  }
+  function createRequest(args){
+    const key=creationKey(args);let requestId=creationRequests.get(key);
+    try{requestId=sessionStorage.getItem(key)||requestId}catch{}
+    if(!requestId){requestId=crypto.randomUUID();creationRequests.set(key,requestId);try{sessionStorage.setItem(key,requestId)}catch{}}
+    return {key,requestId};
+  }
+  function forgetCreation(key){
+    creationRequests.delete(key);try{sessionStorage.removeItem(key)}catch{}
+  }
+  const replacementChoices={strict:'補齊全部名額（不足則不變更）',partial:'盡量補抽，不足保留缺額',none:'只移除，不補抽'};
   const removable = p => p.present !== true;
   const settlementCandidates = event => {
     const unique = new Map();
@@ -122,7 +140,7 @@ const createSignups = app => {
   function status(event, i) {
     const cap = capacity(event);
     const tied = event.entries.length > cap && i >= cap - 1;
-    const bench = Math.min(i + 1, cap) > event.slots;
+    const bench = drawRank(event,i) > event.slots;
     return `<span class="signup-state ${tied ? 'tied' : bench ? 'reserve' : ''}">${bench ? '備選' : '正取'}${tied ? '並列' : ''}</span>`;
   }
 
@@ -135,7 +153,7 @@ const createSignups = app => {
       const attendance = manage ? `<td class="signup-attendance"><label>
         <input type="checkbox" data-attendance="${i}" aria-label="${esc(p.number)} ${esc(p.name)} ${isDraw(event) ? '可出席' : '出席'}" ${event.settled?'disabled':''}>
         </label></td>` : '';
-      return `<tr>${attendance}<td class="signup-rank">${Math.min(i + 1, capacity(event))}</td>
+      return `<tr>${attendance}<td class="signup-rank">${drawRank(event,i)}</td>
         <td><span class="idtext">${esc(p.number)}</span> <strong>${esc(p.name)}</strong></td>
         <td>${status(event, i)}${manage&&event.settled?` <span class="muted">${actual.has(p.id)?'實際出席':'未參與'}</span>`:''}</td>
         <td><time datetime="${new Date(p.ms).toISOString()}"><span>${day.slice(5)}</span> ${clock.format(p.ms)}</time></td></tr>`;
@@ -155,7 +173,7 @@ const createSignups = app => {
 
   function details(event, closed) {
     const n = event.entries.length, cap = capacity(event);
-    const openings = cap - n, main = Math.min(event.slots, n);
+    const openings = cap - n, main = mainFilled(event);
     const unavailable = closed || openings <= 0;
     const label = event.settled?'已結算':isDraw(event) ? (closed ? '已到結算時間' : '抽選名單') : unavailable && pending.has(event.id) ? '確認順位中'
       : closed ? '報名已截止' : openings <= 0 ? '報名已滿'
@@ -165,6 +183,7 @@ const createSignups = app => {
       <span class="signup-remaining ${unavailable ? 'full' : ''}">${label}</span>
       ${isDraw(event) ? `<span class="signup-present">可出席 ${availableCount(event)} / ${n} 人</span>` : canManage() && n ? `<span class="signup-present">已出席 ${event.entries.filter(p => p.present).length} / ${n} 人</span>` : ''}
       ${event.settled?`<span class="signup-present">實際參與 ${event.actualCount??0} 人</span>`:''}
+      ${isDraw(event)&&openings>0?`<span class="signup-present">缺額 ${openings} 人</span>`:''}
       ${canManage() ? `<div class="actions">${event.settled?(canUnsettle()?'<button class="small" data-signup-unsettle>解除結算</button>':''):'<button class="small" data-signup-edit>編輯</button><button class="small primary" data-signup-settle>結算行動</button>'}${canDeleteEvent(event)?'<button class="small danger" data-signup-delete>刪除</button>':''}</div>` : ''}
       </header>
       <dl class="signup-details">
@@ -314,9 +333,11 @@ const createSignups = app => {
       if(op==='delete'&&!canDeleteEvent(events.find(e=>e.id===args.id)))return;
       $('modalSave').disabled = true;
       try {
-        await rpc(op, args);
+        const request=op==='create'?createRequest(args):null;
+        const response=await rpc(op,request?{...args,requestId:request.requestId}:args);
+        if(request){if(!response?.createdId)throw Error('無法確認建立結果，請重試');forgetCreation(request.key);}
         if (shared.submitHandler === submit) $('modal').close();
-        notify(success);
+        notify(request&&response.creationExists===false?'此建立請求先前已成功，原表單已刪除，不會再次建立。':request&&response.replayed?'已確認先前建立的行動，未重複抽選。':success);
       } catch (error) {
         if (shared.submitHandler === submit && $('modal').open) fieldError(message(error));
         else notify(message(error));
@@ -426,8 +447,8 @@ const createSignups = app => {
         <label class="field">預計人數（人）<input type="number" inputmode="numeric" required min="1" max="999" id="signupSlots" ${existingDraw?'readonly':''} value="${event?.slots ?? ''}" placeholder="1–999"></label>
         <label class="field">預留備選（人）<input type="number" inputmode="numeric" required min="0" max="999" id="signupReserve" ${existingDraw?'readonly':''} value="${event?.reserve ?? 0}"></label>
       </div>
-      ${!event ? '<fieldset id="signupFixed" hidden><legend>指定正取警員（選填）</legend><div style="display:flex;gap:16px;flex-wrap:wrap">'+fixedBadges.map(b=>'<label style="display:inline-flex;align-items:center;gap:7px"><input style="width:auto;min-width:0" type="checkbox" name="signupFixedBadge" value="'+b+'">'+b+'</label>').join('')+'</div><p class="sub">勾選者直接加入正取；其餘名額優先實際參與較少、其次抽選次數較少的在職警員。未勾選的這四位也不進入抽選池。</p></fieldset>' : ''}
-      ${existingDraw ? '<section><h3>抽選名單</h3><p class="muted">僅可移除未勾選可出席的警員。儲存時自動補抽，保留原順位；取消編輯不影響名單或計數。</p><div id="signupDrawOrder"></div><p id="signupDrawChanges" class="sub" role="status"></p></section>' : ''}
+      ${!event ? '<fieldset id="signupFixed" hidden><legend>指定正取警員（選填）</legend><div style="display:flex;gap:16px;flex-wrap:wrap">'+fixedBadges.map(b=>'<label style="display:inline-flex;align-items:center;gap:7px"><input style="width:auto;min-width:0" type="checkbox" name="signupFixedBadge" value="'+b+'">'+b+'</label>').join('')+'</div><p class="sub">勾選者直接加入正取；其餘名額依實際參與加上未結算場次、實際參與次數、抽選次數由少到多選取。未勾選的這四位也不進入抽選池。</p></fieldset>' : ''}
+      ${existingDraw ? '<section><h3>抽選名單</h3><p class="muted">僅可移除未勾選可出席的警員。可選擇補抽方式，保留原順位；取消編輯不影響名單或計數。</p><label class="field">補抽方式<select id="signupReplacementPolicy">'+Object.entries(replacementChoices).map(([k,v])=>'<option value="'+k+'" '+(k==='partial'?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div id="signupDrawOrder"></div><p id="signupDrawChanges" class="sub" role="status"></p></section>' : ''}
       ${entries.length && !existingDraw ? '<section><h3>報名順序</h3><p class="muted">用箭頭調整順位，修改警編可更換人選。儲存後生效。</p><div id="signupOrder"></div></section>' : ''}
       </div>`;
 
@@ -441,7 +462,7 @@ const createSignups = app => {
       const draw = existingDraw || (!event && $('signupMode').value === 'draw');
       if(draw && !args.deadline) return fieldError('請輸入結算日期與時間。');
       if(!event){args.mode=draw?'draw':'open';if(draw){args.fixed=[...$('signupFixed').querySelectorAll('input:checked')].map(x=>x.value);const problem=fixedError(args.fixed,args.slots);if(problem)return fieldError(problem);}}
-      if(event && existingDraw){args.id=event.id;args.version=event.version;if(removedIds.size){if(!confirm(`確定移除 ${removedIds.size} 位不能出席的警員並補抽相同名額？`))return;args.removeIds=[...removedIds];}return args;}
+      if(event && existingDraw){args.id=event.id;args.version=event.version;if(removedIds.size){const policy=$('signupReplacementPolicy').value;if(!confirm(`確定移除 ${removedIds.size} 位不能出席的警員？補抽方式：${replacementChoices[policy]}`))return;args.removeIds=[...removedIds];args.replacementPolicy=policy;}return args;}
       if (event) {
         if (new Set(entries.map(p => p.number)).size !== entries.length) return fieldError('警編不可重複。');
         if (entries.length > capacity(args) && capacity(args) < capacity(event))
@@ -499,11 +520,11 @@ const createSignups = app => {
     if(existingDraw){
       const root=$('signupDrawOrder');
       function drawReplacementOrder(){
-        root.innerHTML=entries.map((p,i)=>`<div class="signup-order-row" style="grid-template-columns:32px minmax(0,1fr) auto auto"><strong>${i+1}</strong><span>${esc(p.number)} · ${esc(p.name)}${removedIds.has(p.id)?'（待補抽）':''}</span><span class="muted">${p.present?'可出席':'未勾選'}</span><button type="button" class="${removedIds.has(p.id)?'small':'small danger'}" data-replace="${i}" ${removable(p)?'':'disabled'}>${removedIds.has(p.id)?'取消移除':'移除並補抽'}</button></div>`).join('');
+        root.innerHTML=entries.map((p,i)=>`<div class="signup-order-row" style="grid-template-columns:32px minmax(0,1fr) auto auto"><strong>${drawRank(event,i)}</strong><span>${esc(p.number)} · ${esc(p.name)}${removedIds.has(p.id)?'（待移除）':''}</span><span class="muted">${p.present?'可出席':'未勾選'}</span><button type="button" class="${removedIds.has(p.id)?'small':'small danger'}" data-replace="${i}" ${removable(p)?'':'disabled'}>${removedIds.has(p.id)?'取消移除':$('signupReplacementPolicy').value==='none'?'移除':'移除並補抽'}</button></div>`).join('');
         root.querySelectorAll('[data-replace]').forEach(b=>b.onclick=()=>{const p=entries[Number(b.dataset.replace)];if(!canManage()||!p||!removable(p)||$('modalSave').disabled)return;if(removedIds.has(p.id))removedIds.delete(p.id);else removedIds.add(p.id);drawReplacementOrder()});
-        $('signupDrawChanges').textContent=removedIds.size?`儲存時將補抽 ${removedIds.size} 位警員。`:'尚未移除任何警員。';
+        $('signupDrawChanges').textContent=removedIds.size?`儲存時將移除 ${removedIds.size} 位警員；${replacementChoices[$('signupReplacementPolicy').value]}。`:'尚未移除任何警員。';
       }
-      drawReplacementOrder();return;
+      $('signupReplacementPolicy').onchange=drawReplacementOrder;drawReplacementOrder();return;
     }
     if (!entries.length) return;
     const order = $('signupOrder');

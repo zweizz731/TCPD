@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 const source=readFileSync(new URL('../js/signups.js',import.meta.url),'utf8');
 function api(admin,adminLevel='standard'){
  const shared={active:'signups',isAdmin:admin,adminLevel,authToken:admin?'test':null},app={shared,core:{$:()=>null,esc:x=>String(x??'')},navigation:{},};
- return runInNewContext(source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ isDraw,fixedError,availableCount,details,roster,dateLabel,canUnsettle,canDeleteEvent,deleteHint,purgeAt,purgeLabel,render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)',{app});
+ return runInNewContext(source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ isDraw,fixedError,availableCount,details,roster,dateLabel,canUnsettle,canDeleteEvent,deleteHint,purgeAt,purgeLabel,drawRank,mainFilled,render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)',{app});
 }
 const e={id:'x',title:'Test',meeting:'2026-12-20T20:00',deadline:'2026-12-20T19:00',place:'Test',slots:3,reserve:1,entries:[{id:'a',number:'121',name:'A',ms:1797000000000,present:true},{id:'b',number:'333',name:'B',ms:1797000000001}],availableCount:1,mode:'draw'};
 test('draw and normal cards keep separate labels and attendance visibility',()=>{
@@ -90,4 +90,26 @@ test('settled forms can only be deleted by full administrators',()=>{
  assert.doesNotMatch(viewer.details(settled,false),/data-signup-delete/);
  assert.match(standard.details(e,false),/data-signup-delete/);
  assert.match(source,/if\(del\)del\.onclick/);
+});
+
+test('vacancies do not shift reserve ranks into regular slots',()=>{
+ const a=api(true,'full'),g={...e,slots:2,reserve:2,entries:[{...e.entries[0],drawSlot:1},{...e.entries[1],drawSlot:3}]};
+ assert.equal(a.drawRank(g,0),1);assert.equal(a.drawRank(g,1),3);
+ assert.equal(a.mainFilled(g),1);assert.match(a.roster(g),/備選/);assert.match(a.details(g,false),/缺額 2 人/);
+ assert.match(a.details(g,false),/預計人數<\/dt><dd><b>1<\/b> \/ 2 人/);
+ assert.match(a.details(g,false),/預留備選<\/dt><dd><b>1<\/b> \/ 2 人/);
+ assert.match(source,/args\.replacementPolicy=policy/);
+});
+test('create retry reuses request identifier until confirmed, including modal reopening',()=>{
+ const storage=new Map();let next=0;
+ const app={shared:{adminLevel:'full',authToken:'test'},core:{$:()=>null,esc:x=>String(x??'')},navigation:{}};
+ const ctx={app,crypto:{randomUUID:()=>String(++next)},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}};
+ const code=source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ createRequest,forgetCreation,render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)';
+ const a=runInNewContext(code,ctx),p={title:'a',slots:2};
+ const first=a.createRequest(p);
+ assert.equal(a.createRequest(p).requestId,first.requestId);
+ assert.equal(runInNewContext(code,ctx).createRequest(p).requestId,first.requestId);
+ assert.notEqual(a.createRequest({...p,title:'b'}).requestId,first.requestId);
+ a.forgetCreation(first.key);assert.notEqual(a.createRequest(p).requestId,first.requestId);
+ assert.match(source,/requestId:request.requestId/);
 });
