@@ -64,6 +64,7 @@ const createNavigation = app => {
       '＋ 新增警員',
     ],
     departments: ['04 / DIVISION RECORDS', '部門管理', '部門編制 · 成員及部門職位', '＋ 新增部門'],
+    gallery: ['07B / MEMORY WALL', '照片牆', '', ''],
     documents: ['08 / POLICE DOCUMENTS', '警用文件', '內部文件 · 參考資料及離線工具', '＋ 新增文件'],
     robbery: ['08B / ROBBERY RULES', '搶案規則', '人數、車輛及火力上限 · 「—」表示未指定', '＋ 新增案件'],
     ranks: ['09 / RANK STRUCTURE', '階級制度', '由最高階至最低階排列', ''],
@@ -265,6 +266,8 @@ const createNavigation = app => {
         app.departments.renderDepartments();
       }
     }
+    if (shared.active === 'gallery') app.gallery.render();
+    app.gallery?.sync();
     if (shared.active === 'documents') app.documents.renderDocuments();
     if (shared.active === 'robbery') app.robbery.render();
     if (shared.active === 'ranks') app.station.render();

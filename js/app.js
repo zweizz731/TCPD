@@ -35,6 +35,7 @@
     app.issuance = createIssuance(app);
     app.signups = createSignups(app);
     app.vehicles = createVehicles(app);
+    app.gallery = createGallery(app);
     app.documents = createDocuments(app);
     app.robbery = createRobbery(app);
     app.announcements = createAnnouncements(app);
@@ -49,6 +50,7 @@
     app.navigation.bindEvents();
     app.roster.bindEvents();
     app.interview.bindEvents();
+    app.gallery.bindEvents();
     app.equipment.bindEvents();
     app.actions.bindEvents();
     app.signups.bindEvents();
@@ -92,7 +94,7 @@
       }
     }, 30000);
     window.tcpdSiteUpdateBlocked = () =>
-      !!(shared.cloudPending || shared.cloudWriting || shared.offlineMode || app.supabase.editingNow());
+      !!(shared.cloudPending || shared.cloudWriting || shared.offlineMode || app.gallery.editing() || app.supabase.editingNow());
   }
   startVersionWatcher();
 })();

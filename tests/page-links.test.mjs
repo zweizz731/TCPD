@@ -23,7 +23,7 @@ function openPage(hash, role = 'viewer', offline = false) {
 }
 
 test('選單每個頁面都有唯一的網址，公開連結可直接開啟', () => {
-  assert.equal(menu.length, 15);
+  assert.equal(menu.length, 16);
   assert.equal(new Set(menu.map(m => m[1])).size, menu.length);
   for (const [, hash, tab, attrs] of menu) {
     assert.equal(hash, tab);
@@ -37,7 +37,7 @@ test('選單每個頁面都有唯一的網址，公開連結可直接開啟', ()
 
 test('保留總覽首頁和舊連結，未知網址不會被當成頁面', () => {
   assert.deepEqual(openPage(''), ['dashboard', '', false]);
-  for (const tab of ['signups', 'robbery'])
+  for (const tab of ['signups', 'robbery', 'gallery'])
     assert.deepEqual(openPage('#' + tab), [tab, '#' + tab, false]);
   for (const hash of ['#unknown', '#__proto__', '#constructor', '#officers?name=1'])
     assert.deepEqual(openPage(hash), ['dashboard', '#dashboard', false]);
