@@ -156,7 +156,7 @@ const createFines = app => {
       .replace('__TCPD_FINE_DATA__', () => payload)
       .replace(
         /<meta charset="utf-8">/i,
-        `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">`
+        `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com https://font.emtech.cc; font-src https://fonts.gstatic.com https://font.emtech.cc https://cdn.font.emtech.cc https://cdn.jsdelivr.net; connect-src 'none'; form-action 'none'; base-uri 'none'">`
       )
       .replace('本機案件計算 · 開啟時載入最新已同步罰則', '本機案件計算 · 罰則更新將由上方通知');
   }
