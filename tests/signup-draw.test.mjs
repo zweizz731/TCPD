@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 const source=readFileSync(new URL('../js/signups.js',import.meta.url),'utf8');
 function api(admin,adminLevel='standard'){
  const shared={active:'signups',isAdmin:admin,adminLevel,authToken:admin?'test':null},app={shared,core:{$:()=>null,esc:x=>String(x??'')},navigation:{},};
- return runInNewContext(source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ isDraw,fixedError,availableCount,details,roster,dateLabel,canUnsettle,deleteHint,purgeAt,purgeLabel,render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)',{app});
+ return runInNewContext(source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ isDraw,fixedError,availableCount,details,roster,dateLabel,canUnsettle,canDeleteEvent,deleteHint,purgeAt,purgeLabel,render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)',{app});
 }
 const e={id:'x',title:'Test',meeting:'2026-12-20T20:00',deadline:'2026-12-20T19:00',place:'Test',slots:3,reserve:1,entries:[{id:'a',number:'121',name:'A',ms:1797000000000,present:true},{id:'b',number:'333',name:'B',ms:1797000000001}],availableCount:1,mode:'draw'};
 test('draw and normal cards keep separate labels and attendance visibility',()=>{
@@ -75,4 +75,19 @@ test('settled form shows seven-day expiration in Taiwan time only when settled',
  assert.equal(a.purgeAt({...settled,settled:false}),null);
  assert.equal(a.purgeLabel(e),'');
  assert.match(a.details(settled,false),/預計自動清除/);
+});
+
+test('settled forms can only be deleted by full administrators',()=>{
+ const full=api(true,'full'),standard=api(true,'standard'),viewer=api(false,'viewer');
+ const settled={...e,settled:true,actualCount:1};
+ assert.equal(full.canDeleteEvent(settled),true);
+ assert.equal(standard.canDeleteEvent(settled),false);
+ assert.equal(viewer.canDeleteEvent(settled),false);
+ assert.equal(standard.canDeleteEvent(e),true);
+ assert.equal(viewer.canDeleteEvent(e),false);
+ assert.match(full.details(settled,false),/data-signup-delete/);
+ assert.doesNotMatch(standard.details(settled,false),/data-signup-delete/);
+ assert.doesNotMatch(viewer.details(settled,false),/data-signup-delete/);
+ assert.match(standard.details(e,false),/data-signup-delete/);
+ assert.match(source,/if\(del\)del\.onclick/);
 });
