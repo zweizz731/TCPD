@@ -1,4 +1,4 @@
-/* TCPD-V7.86 */
+/* TCPD-V7.87 */
 'use strict';
 
 // 行動報名獨立同步，不透過整份名冊的儲存佇列。
@@ -8,6 +8,10 @@ const createSignups = app => {
   const { openModal, fieldError, notify, empty } = app.navigation;
   const active = () => shared.active === 'signups' && !shared.offlineMode;
   const canManage = () => active() && shared.isAdmin && !!shared.authToken;
+  const canUnsettle = () => canManage() && shared.adminLevel === 'full';
+  const deleteHint = event => event.settled ? '已結算：刪除整張表單不會扣除抽選計數或實際參與次數。' : isDraw(event) ? '未結算：刪除視為取消行動，將扣回本場尚在名單內的抽選計數。' : '未結算：刪除視為取消行動，沒有實際參與計數需要扣除。';
+  const purgeAt = event => event.settled && event.settledAt && Number.isFinite(Date.parse(event.settledAt)) ? Date.parse(event.settledAt)+7*86400000 : null;
+  const purgeLabel = event => {const ms=purgeAt(event);return ms===null?'':new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(ms).replaceAll('-','/');};
   const capacity = event => event.slots + event.reserve;
   const isDraw = event => event?.mode === 'draw';
   const fixedBadges = ['121','420','999','250'];
@@ -160,7 +164,7 @@ const createSignups = app => {
       <span class="signup-remaining ${unavailable ? 'full' : ''}">${label}</span>
       ${isDraw(event) ? `<span class="signup-present">可出席 ${availableCount(event)} / ${n} 人</span>` : canManage() && n ? `<span class="signup-present">已出席 ${event.entries.filter(p => p.present).length} / ${n} 人</span>` : ''}
       ${event.settled?`<span class="signup-present">實際參與 ${event.actualCount??0} 人</span>`:''}
-      ${canManage() ? `<div class="actions">${event.settled?'<button class="small" data-signup-unsettle>解除結算</button>':'<button class="small" data-signup-edit>編輯</button><button class="small primary" data-signup-settle>結算行動</button>'}<button class="small danger" data-signup-delete>刪除</button></div>` : ''}
+      ${canManage() ? `<div class="actions">${event.settled?(canUnsettle()?'<button class="small" data-signup-unsettle>解除結算</button>':''):'<button class="small" data-signup-edit>編輯</button><button class="small primary" data-signup-settle>結算行動</button>'}<button class="small danger" data-signup-delete>刪除</button></div>` : ''}
       </header>
       <dl class="signup-details">
         <div><dt>集合時間（臺灣）</dt><dd>${displayTime(event.meeting)}</dd></div>
@@ -168,7 +172,7 @@ const createSignups = app => {
         <div class="signup-place"><dt>集合地點</dt><dd>${esc(event.place)}</dd></div>
         <div><dt>預計人數</dt><dd><b>${main}</b> / ${event.slots} 人</dd></div>
         <div><dt>預留備選</dt><dd><b>${Math.min(n - main, event.reserve)}</b> / ${event.reserve} 人</dd></div>
-      </dl>`;
+      </dl>${purgeLabel(event)?`<p class="sub" style="padding:0 14px 10px;margin:0">預計自動清除：${esc(purgeLabel(event))}（臺灣時間，保留歷史計數）</p>`:''}`;
   }
 
   function makeCard(id) {
@@ -208,7 +212,7 @@ const createSignups = app => {
       const closed = expired(event, now);
       if (!closed && event.deadlineMs != null) nextDeadline = Math.min(nextDeadline, event.deadlineMs);
       const unavailable = closed || event.entries.length >= capacity(event);
-      const key = [event.version, event.mode, event.settled, canManage(), closed, unavailable && waiting].join('/');
+      const key = [event.version, event.mode, event.settled, canManage(), canUnsettle(), closed, unavailable && waiting].join('/');
       if (card.dataset.version !== key) {
         card.dataset.version = key;
         card.querySelector('.signup-info').innerHTML = details(event, closed);
@@ -303,7 +307,7 @@ const createSignups = app => {
   function manageModal(title, html, label, op, payload, success) {
     if (!canManage()) return;
     const submit = async () => {
-      if (!canManage() || $('modalSave').disabled) return;
+      if (!canManage() || (op==='unsettle'&&!canUnsettle()) || $('modalSave').disabled) return;
       const args = payload();
       if (!args) return;
       $('modalSave').disabled = true;
@@ -323,11 +327,12 @@ const createSignups = app => {
   }
 
   function remove(event) {
-    manageModal('刪除行動', `<p>確定刪除「${esc(event.title)}」及其 ${event.entries.length} 筆報名紀錄？</p><p class="muted">刪除整張表單不會扣除抽選計數或已結算的實際參與次數。</p>`,
+    manageModal('刪除行動', `<p>確定刪除「${esc(event.title)}」及其 ${event.entries.length} 筆報名紀錄？</p><p class="muted">${deleteHint(event)}</p>`,
       '確認刪除', 'delete', () => ({ id: event.id, version: event.version }), '行動已刪除。');
   }
 
   function undoSettlement(event){
+    if(!canUnsettle()||!event.settled)return;
     manageModal('解除結算','<p>解除後會先扣回本場已計入的實際參與次數，保留上次確認名單供更正，再重新結算。不影響抽選次數。</p>',
       '確認解除','unsettle',()=>({id:event.id,version:event.version}),'已解除結算，可更正名單後重新結算。');
   }
