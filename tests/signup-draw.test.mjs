@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 const source=readFileSync(new URL('../js/signups.js',import.meta.url),'utf8');
 function api(admin,adminLevel='standard'){
  const shared={active:'signups',isAdmin:admin,adminLevel,authToken:admin?'test':null},app={shared,core:{$:()=>null,esc:x=>String(x??'')},navigation:{},};
- return runInNewContext(source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ isDraw,fixedError,availableCount,details,roster,dateLabel,canUnsettle,canDeleteEvent,deleteHint,purgeAt,purgeLabel,drawRank,mainFilled,render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)',{app});
+ return runInNewContext(source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ isDraw,fixedError,availableCount,details,roster,dateLabel,canUnsettle,canDeleteEvent,deleteHint,purgeAt,purgeLabel,drawRank,mainFilled,extraDuplicate,canSettleAt,render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)',{app});
 }
 const e={id:'x',title:'Test',meeting:'2026-12-20T20:00',deadline:'2026-12-20T19:00',place:'Test',slots:3,reserve:1,entries:[{id:'a',number:'121',name:'A',ms:1797000000000,present:true},{id:'b',number:'333',name:'B',ms:1797000000001}],availableCount:1,mode:'draw'};
 test('draw and normal cards keep separate labels and attendance visibility',()=>{
@@ -45,11 +45,11 @@ test('settlement selects existing ordinary attendance only, draw availability is
  const entries=[{id:'a',present:true},{id:'b',present:false}];
  assert.equal([...a.settlementCandidates({mode:'open',entries}).selected].join(','),'a');
  assert.equal(a.settlementCandidates({mode:'draw',entries}).selected.size,0);
- const corrected=a.settlementCandidates({mode:'open',entries,settlementPrepared:true,actualEntries:[{id:'b'},{id:'c'}]});
+ const corrected=a.settlementCandidates({mode:'open',entries,extraEntries:[{id:'c'}],settlementPrepared:true,actualEntries:[{id:'b'},{id:'c'},{id:'removed'}]});
  assert.equal(corrected.people.length,3);assert.equal([...corrected.selected].join(','),'b,c');
  assert.equal(a.settlementCandidates({mode:'open',entries,settlementPrepared:true,actualEntries:[]}).selected.size,0);
  assert.match(source,/data-signup-settle/);assert.match(source,/data-signup-unsettle/);
- assert.match(source,/event\.settled \|\| \(!waiting && unavailable\)/);assert.match(source,/actualIds,extraBadges/);
+ assert.match(source,/event\.settled \|\| \(!waiting && unavailable\)/);assert.match(source,/version:event.version,actualIds/);
  assert.match(source,/signupSettleConfirm/);
 });
 
@@ -112,4 +112,19 @@ test('create retry reuses request identifier until confirmed, including modal re
  assert.notEqual(a.createRequest({...p,title:'b'}).requestId,first.requestId);
  a.forgetCreation(first.key);assert.notEqual(a.createRequest(p).requestId,first.requestId);
  assert.match(source,/requestId:request.requestId/);
+});
+
+test('editor additions reject existing badges and settlement is time-gated',()=>{
+ const a=api(true,'full'),g={...e,extraEntries:[{id:'z',number:'444',name:'Z',ms:1797000000000,present:true}],availableCount:2,meetingMs:1000};
+ assert.equal(a.extraDuplicate('333',g.entries),true);
+ assert.equal(a.extraDuplicate('0444',g.extraEntries),true);
+ assert.equal(a.extraDuplicate('555',g.extraEntries),false);
+ assert.equal(a.canSettleAt(g,999),false);assert.equal(a.canSettleAt(g,1000),true);
+ assert.match(a.details(g,false,999),/data-signup-settle disabled/);
+ assert.doesNotMatch(a.details(g,false,1000),/data-signup-settle disabled/);
+ assert.match(a.roster(g),/額外補入/);
+ assert.match(a.details(g,false,1000),/可出席 2 \/ 3 人/);
+ assert.equal(a.mainFilled(g),2);
+ assert.match(source,/args\.extraAddBadges/);
+ assert.doesNotMatch(source,/actualIds,extraBadges/);
 });
