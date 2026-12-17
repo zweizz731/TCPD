@@ -1,4 +1,4 @@
-/* TCPD-V7.58 */
+/* TCPD-V7.92 */
 'use strict';
 
 // 領用或兌換裝備表及人員勾選
@@ -100,7 +100,8 @@ const createIssuance = app => {
   function issueGroup(kind, records) {
     if (!records.length) return '';
     let count = 0;
-    const cards = records.map(r => {
+    // 新增紀錄依序附加至原始陣列，編輯維持原位置；僅反轉顯示順序，不改動儲存資料。
+    const cards = records.slice().reverse().map(r => {
       const officers = shared.data.officers
         .filter(o => r.officerIds.includes(o.id) && issueVisible(o))
         .sort(officerSort);

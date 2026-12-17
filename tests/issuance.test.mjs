@@ -128,3 +128,24 @@ test('匯入與同步時拒絕無效數量和未勾選警員的數量', () => {
     assert.throws(() => api.validateIssues([{ ...record, quantities }], ids), /數量/);
   }
 });
+
+test('領用及兌換各自由新到舊顯示，編輯不移動舊表及不改動儲存順序', () => {
+  const { api, shared, fields, data } = setup();
+  data.equipmentItems = [{id:'w1',name:'裝備甲',category:'weapon'},{id:'w2',name:'裝備乙',category:'weapon'}];
+  data.equipmentIssues = [
+    {id:'a',itemId:'w1',itemName:'甲',category:'weapon',officerIds:[]},
+    {id:'b',itemId:'exchange:b',itemName:'兌換乙',category:'other',officerIds:[]},
+    {id:'c',itemId:'w2',itemName:'丙',category:'weapon',officerIds:[]},
+    {id:'d',itemId:'exchange:d',itemName:'兌換丁',category:'other',officerIds:[]},
+  ];
+  const order=()=>[...fields.view.innerHTML.matchAll(/data-action="issue-edit" data-id="([^"]+)"/g)].map(m=>m[1]);
+  api.renderIssues();
+  assert.deepEqual(order(),['c','a','d','b']);
+  assert.deepEqual(data.equipmentIssues.map(r=>r.id),['a','b','c','d']);
+  api.issueModal('b');fields.exchangeName.value='改名乙';shared.submit();
+  api.renderIssues();assert.deepEqual(order(),['c','a','d','b']);
+  assert.match(fields.view.innerHTML,/改名乙/);
+  api.issueModal();fields.exchangeName.value='最新兌換';shared.submit();
+  api.renderIssues();assert.deepEqual(order(),['c','a','r4','d','b']);
+  assert.deepEqual(data.equipmentIssues.map(r=>r.id),['a','b','c','d','r4']);
+});
