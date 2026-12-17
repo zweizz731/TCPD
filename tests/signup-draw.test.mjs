@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 const source=readFileSync(new URL('../js/signups.js',import.meta.url),'utf8');
 function api(admin,adminLevel='standard'){
  const shared={active:'signups',isAdmin:admin,adminLevel,authToken:admin?'test':null},app={shared,core:{$:()=>null,esc:x=>String(x??'')},navigation:{},};
- return runInNewContext(source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ isDraw,fixedError,availableCount,details,roster,dateLabel,canUnsettle,canDeleteEvent,deleteHint,purgeAt,purgeLabel,drawRank,mainFilled,extraDuplicate,canSettleAt,render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)',{app});
+ return runInNewContext(source.replace('return Object.freeze({ render, refresh, signal, bindEvents, add:', 'return Object.freeze({ isDraw,fixedError,availableCount,details,roster,dateLabel,canUnsettle,canDeleteEvent,deleteHint,purgeAt,purgeLabel,drawRank,mainFilled,extraDuplicate,canSettleAt,eligibilityLabel,eligibilitySummary,render, refresh, signal, bindEvents, add:')+'\ncreateSignups(app)',{app});
 }
 const e={id:'x',title:'Test',meeting:'2026-12-20T20:00',deadline:'2026-12-20T19:00',place:'Test',slots:3,reserve:1,entries:[{id:'a',number:'121',name:'A',ms:1797000000000,present:true},{id:'b',number:'333',name:'B',ms:1797000000001}],availableCount:1,mode:'draw'};
 test('draw and normal cards keep separate labels and attendance visibility',()=>{
@@ -127,4 +127,17 @@ test('editor additions reject existing badges and settlement is time-gated',()=>
  assert.equal(a.mainFilled(g),2);
  assert.match(source,/args\.extraAddBadges/);
  assert.doesNotMatch(source,/actualIds,extraBadges/);
+});
+
+test('eligibility management separates temporary and permanent suspension and allows extra participation',()=>{
+ const a=api(true,'full'),people=[{misses:0,autoCycles:0},{misses:3,autoCycles:1,pausedUntil:'2026-12-20T00:00:00Z'},{misses:3,autoCycles:2,permanent:true}];
+ assert.equal(a.eligibilitySummary(people).normal,1);
+ assert.equal(a.eligibilitySummary(people).temporary,1);
+ assert.equal(a.eligibilitySummary(people).permanent,1);
+ assert.equal(a.eligibilityLabel(people[0]),'資格正常');
+ assert.equal(a.eligibilityLabel(people[1]),'暫停抽選');
+ assert.equal(a.eligibilityLabel(people[2]),'永久暫停');
+ assert.match(source,/resumeEligibility/);
+ assert.match(source,/暫停抽選者也可補入/);
+ assert.match(source,/signupEligibilityBar'\)\.hidden=!canManage\(\)/);
 });

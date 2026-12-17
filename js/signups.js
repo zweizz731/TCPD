@@ -1,4 +1,4 @@
-/* TCPD-V7.90 */
+/* TCPD-V7.91 */
 'use strict';
 
 // 行動報名獨立同步，不透過整份名冊的儲存佇列。
@@ -35,6 +35,10 @@ const createSignups = app => {
   }
   const replacementChoices={strict:'補齊全部名額（不足則不變更）',partial:'盡量補抽，不足保留缺額',none:'只移除，不補抽'};
   const removable = p => p.present !== true;
+  const paused = p => !!p.permanent || !!p.pausedUntil;
+  const eligibilityLabel = p => p.permanent?'永久暫停':p.pausedUntil?'暫停抽選':'資格正常';
+  const eligibilitySummary = people => ({total:people.length,normal:people.filter(p=>!paused(p)).length,temporary:people.filter(p=>!p.permanent&&p.pausedUntil).length,permanent:people.filter(p=>p.permanent).length});
+  const eligibilityTime = value => value?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value)).replaceAll('-','/'):'';
   const allPeople = event => [...event.entries,...(event.extraEntries||[])];
   const badgeKey = n => String(n??'').trim().replace(/^0+/,'');
   const extraDuplicate = (badge,people) => people.some(p=>badgeKey(p.number)===badgeKey(badge));
@@ -68,7 +72,7 @@ const createSignups = app => {
     const epoch = shared.accessEpoch;
     const token = canManage() ? shared.authToken : undefined;
     const data = await app.supabase.cloudRPC('tcpd_signups', { op, args }, token);
-    if (epoch === shared.accessEpoch) apply(data);
+    if (epoch === shared.accessEpoch && Number.isFinite(data.revision)) apply(data);
     return data;
   }
 
@@ -135,9 +139,11 @@ const createSignups = app => {
     if (!$('signupList')) {
       $('view').innerHTML = `<div id="signupWarning" class="notice" role="alert" hidden>
         報名資料暫時無法同步，請檢查連線。 <button class="small" type="button">重新讀取</button>
-        </div><div id="signupList">正在讀取行動…</div>`;
+        </div><div id="signupEligibilityBar" class="actions" style="margin:0 0 12px" hidden><button class="small" type="button" id="signupEligibility">抽選資格管理</button></div><div id="signupList">正在讀取行動…</div>`;
       $('signupWarning').querySelector('button').onclick = refresh;
+      $('signupEligibility').onclick=eligibilityManager;
     }
+    if($('signupEligibilityBar'))$('signupEligibilityBar').hidden=!canManage();
     draw();
     void refresh();
   }
@@ -362,9 +368,46 @@ const createSignups = app => {
       '確認刪除', 'delete', () => ({ id: event.id, version: event.version }), '行動已刪除。');
   }
 
+  function eligibilityManager(){
+    if(!canManage())return;
+    const epoch=shared.accessEpoch;
+    let people=[],busy=false,filter='paused';
+    const close=()=>$('modal').close();
+    const owns=()=>canManage()&&epoch===shared.accessEpoch&&shared.submitHandler===close&&$('modal').open;
+    openModal('TCPD / DRAW MANAGEMENT','抽選資格管理',
+      '<div class="signup-fields"><p class="muted">正取連續三次未實際出席，暫停抽選 72 小時；兩次由系統到期恢復後，第三次暫停改為永久，須管理員手動恢復。備選、編輯移除及取消行動不計缺席。暫停不限制一般報名或額外補入。</p>'+
+      '<div id="signupEligibilitySummary" class="signup-present" role="status">正在讀取…</div><div class="actions" style="display:flex;gap:8px;align-items:center"><label class="field" style="flex:1">顯示<select id="signupEligibilityFilter"><option value="paused">暫停抽選</option><option value="all">全部符合抽選資格的在職警員</option></select></label><button type="button" class="small" id="signupEligibilityRefresh">重新讀取</button></div><div id="signupEligibilityRows" style="max-height:55vh;overflow:auto"></div></div>',close,'關閉',true);
+    function paint(){
+      if(!owns())return;
+      const totals=eligibilitySummary(people);
+      $('signupEligibilitySummary').textContent='正常 '+totals.normal+' 人 · 暫停 '+totals.temporary+' 人 · 永久暫停 '+totals.permanent+' 人';
+      const root=$('signupEligibilityRows'),rows=people.filter(p=>filter==='all'||paused(p));
+      root.innerHTML=rows.map(p=>'<div class="signup-order-row" style="grid-template-columns:minmax(0,1fr) auto"><div><strong>'+esc(p.number)+' · '+esc(p.name)+'</strong><div class="sub">'+eligibilityLabel(p)+' · 連續未參與 '+p.misses+' 次 · 系統到期恢復 '+p.autoCycles+' 次</div>'+(p.pausedUntil?'<div class="sub">自動恢復：'+esc(eligibilityTime(p.pausedUntil))+'（臺灣）</div>':p.permanent?'<div class="sub">僅可由管理員恢復</div>':'')+'</div>'+(paused(p)?'<button class="small" type="button" data-resume="'+esc(p.id)+'" '+(busy?'disabled':'')+'>恢復資格</button>':'')+'</div>').join('')||'<p class="muted">目前沒有暫停抽選的警員。</p>';
+      $('signupEligibilityRefresh').disabled=busy;
+      root.querySelectorAll('[data-resume]').forEach(b=>b.onclick=async()=>{
+        if(!owns()||busy)return;
+        const p=people.find(x=>x.id===b.dataset.resume);
+        if(!p||!paused(p)||!confirm('確定恢復 '+p.number+' '+p.name+' 的抽選資格？連續缺席與系統恢復循環會歸零，雙計數保留。'))return;
+        busy=true;paint();
+        try{const data=await rpc('resumeEligibility',{officerId:p.id});if(owns()){people=data.eligibility||[];notify('已恢復抽選資格。');}}
+        catch(error){if(owns())fieldError(message(error));}
+        finally{busy=false;if(owns())paint();}
+      });
+    }
+    async function load(){
+      if(!owns()||busy)return;busy=true;paint();
+      try{const data=await rpc('eligibility',{});if(owns())people=data.eligibility||[];}
+      catch(error){if(owns())fieldError(message(error));}
+      finally{busy=false;if(owns())paint();}
+    }
+    $('signupEligibilityFilter').onchange=e=>{filter=e.target.value;paint()};
+    $('signupEligibilityRefresh').onclick=load;
+    void load();
+  }
+
   function undoSettlement(event){
     if(!canUnsettle()||!event.settled)return;
-    manageModal('解除結算','<p>解除後會先扣回本場已計入的實際參與次數，保留上次確認名單供更正，再重新結算。不影響抽選次數。</p>',
+    manageModal('解除結算','<p>解除後會先扣回本場已計入的實際參與次數，保留上次確認名單供更正，再重新結算；同時重新計算本場影響的缺席及暫停資格。不影響抽選次數。</p>',
       '確認解除','unsettle',()=>({id:event.id,version:event.version}),'已解除結算，可更正名單後重新結算。');
   }
 
@@ -374,7 +417,7 @@ const createSignups = app => {
     if(allPeople(event).some(p=>attendancePending.has(entryKey(event.id,p))))return notify('出席勾選正在同步，請稍後重新開啟結算。');
     const {people,selected}=settlementCandidates(event);
     const currentIds=new Set(event.entries.map(p=>p.id));
-    const html='<div class="signup-fields"><p class="muted">請依實際參加行動的人勾選，不以預計可出席為準。如有臨時到場警員，請先關閉並於編輯功能補入；四個指定警編不累計參與次數。</p>'+
+    const html='<div class="signup-fields"><p class="muted">請依實際參加行動的人勾選，不以預計可出席為準。如有臨時到場警員，請先關閉並於編輯功能補入；四個指定警編不累計參與次數。抽選正取未實際參與將計入連續缺席，備選不計缺席。</p>'+
       '<section><h3>實際出席名單</h3><div id="signupActualList" style="max-height:360px;overflow:auto"></div><p class="signup-present" id="signupActualTotal" role="status"></p></section>'+
 
       '<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="signupSettleConfirm" style="width:auto;min-width:0">我已確認這份實際出席名單，結算行動。</label></div>';
@@ -439,10 +482,10 @@ const createSignups = app => {
         <label class="field">預計人數（人）<input type="number" inputmode="numeric" required min="1" max="999" id="signupSlots" ${existingDraw?'readonly':''} value="${event?.slots ?? ''}" placeholder="1–999"></label>
         <label class="field">預留備選（人）<input type="number" inputmode="numeric" required min="0" max="999" id="signupReserve" ${existingDraw?'readonly':''} value="${event?.reserve ?? 0}"></label>
       </div>
-      ${!event ? '<fieldset id="signupFixed" hidden><legend>指定正取警員（選填）</legend><div style="display:flex;gap:16px;flex-wrap:wrap">'+fixedBadges.map(b=>'<label style="display:inline-flex;align-items:center;gap:7px"><input style="width:auto;min-width:0" type="checkbox" name="signupFixedBadge" value="'+b+'">'+b+'</label>').join('')+'</div><p class="sub">勾選者直接加入正取；其餘名額優先沒有未結算場次的警員，其次依實際參與、未結算場次與抽選次數由少到多選取。未勾選的這四位也不進入抽選池。</p></fieldset>' : ''}
+      ${!event ? '<fieldset id="signupFixed" hidden><legend>指定正取警員（選填）</legend><div style="display:flex;gap:16px;flex-wrap:wrap">'+fixedBadges.map(b=>'<label style="display:inline-flex;align-items:center;gap:7px"><input style="width:auto;min-width:0" type="checkbox" name="signupFixedBadge" value="'+b+'">'+b+'</label>').join('')+'</div><p class="sub">勾選者直接加入正取；其餘名額排除暫停抽選者，依未結算場次、實際參與、抽選次數、上次參與時間由少到多／由久到近選取。未勾選的這四位也不進入抽選池。</p></fieldset>' : ''}
       ${existingDraw ? '<section><h3>抽選名單</h3><p class="muted">僅可移除未勾選可出席的警員。可選擇補抽方式，保留原順位；取消編輯不影響名單或計數。</p><label class="field">補抽方式<select id="signupReplacementPolicy">'+Object.entries(replacementChoices).map(([k,v])=>'<option value="'+k+'" '+(k==='partial'?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div id="signupDrawOrder"></div><p id="signupDrawChanges" class="sub" role="status"></p></section>' : ''}
       ${event && !existingDraw ? '<section><h3>報名順序</h3><p class="muted">用箭頭調整順位，修改警編可更換人選。儲存後生效。</p><div id="signupOrder"></div></section>' : ''}
-      ${event?'<section><h3>額外補入警員</h3><div class="actions" style="display:flex;gap:8px"><input id="signupExtraBadge" inputmode="numeric" maxlength="3" placeholder="輸入警編" autocomplete="off"><button type="button" id="signupExtraAdd">補入</button></div><p class="sub">僅限在職且尚未在本場名單的警員。不占正取／備選，不增加抽選次數。儲存後才生效。</p><p id="signupExtraStatus" role="status" class="sub"></p><div id="signupExtraOrder"></div></section>':''}
+      ${event?'<section><h3>額外補入警員</h3><div class="actions" style="display:flex;gap:8px"><input id="signupExtraBadge" inputmode="numeric" maxlength="3" placeholder="輸入警編" autocomplete="off"><button type="button" id="signupExtraAdd">補入</button></div><p class="sub">僅限在職且尚未在本場名單的警員，暫停抽選者也可補入。不占正取／備選，不增加抽選次數。儲存後才生效。</p><p id="signupExtraStatus" role="status" class="sub"></p><div id="signupExtraOrder"></div></section>':''}
       </div>`;
 
     function payload() {
